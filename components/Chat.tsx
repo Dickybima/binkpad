@@ -76,7 +76,7 @@ export function Chat({ first }: { first: string }) {
             <p key={i} className="ml-auto max-w-[85%] whitespace-pre-wrap break-words rounded-md bg-accent px-4 py-2.5 text-[0.95rem] text-white">{m.text}</p>
           ) : (
             <div key={i} className="flex gap-3">
-              <Logo size={24} className="mt-1 shrink-0" />
+              <Logo size={28} className="mt-0.5 shrink-0" />
               <div className="min-w-0 flex-1">
                 <p className="break-words text-[0.95rem] leading-relaxed">{m.text}</p>
                 {Boolean(m.tokens?.length) && (
