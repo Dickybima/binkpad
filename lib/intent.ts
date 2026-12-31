@@ -50,6 +50,7 @@ function fromChinese(text: string): Intent | string {
     const pick = target(plain) || (plain.match(/(?:的|买入?|购买|[换兑]成?)\s*([a-z][a-z0-9]{0,31})\b(?!.*[a-z])/i)?.[1] ?? spent(plain));
     if (size && Number(size[2]) > 0) return { kind: "quote", amount: Number(size[2]), unit: size[1] || /usd|美|刀/i.test(size[3] ?? "") ? "USD" : "OKB", target: pick };
   }
+  if (/买|购/.test(text) && target(plain)) return { kind: "quote", amount: 0, unit: "OKB", target: target(plain) };
   const sell = /\bsell\b/.test(plain) && !target(plain) && plain.match(/\b(?!sell\b)([a-z][a-z0-9]{0,31})\b/i);
   return sell ? { kind: "sell", target: sell[1] } : plain;
 }
@@ -85,6 +86,9 @@ export function parseIntent(input: string): Intent {
     const unit = buy[1] || /usd|dollar/i.test(buy[3] ?? "") ? "USD" : "OKB";
     if (amount > 0) return { kind: "quote", amount, unit, target: target(text) || spent(text) };
   }
+
+  // No amount yet: the caller asks for one.
+  if (swap || /\bbuy\b/i.test(text)) { const pick = target(text) || spent(text); if (pick) return { kind: "quote", amount: 0, unit: "OKB", target: pick }; }
 
   if (/\bsell\b/i.test(text)) return { kind: "sell", target: target(text) };
   if (/\b(fees?|claim|earned|earnings)\b/i.test(text)) return { kind: "fees" };

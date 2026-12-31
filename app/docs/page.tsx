@@ -11,7 +11,7 @@ const SECTIONS_EN: Section[] = [
   { group: "Getting started", id: "intro", title: "Introduction", body: <>
     <p>Bink is a chat first token launchpad on {CHAIN.name}. Every token opens in its own pool, paired with WOKB, USDG, USDC, USDe, USDT, xETH, xBTC or xSOL.</p>
     <Table head={["Page", "What it does today"]} rows={[
-      [<Link key="1" href="/chat" className="link">Chat</Link>, "Lists tokens, looks one up, prepares buys, sales and launches."],
+      [<Link key="1" href="/chat" className="link">Chat</Link>, "Lists tokens, looks one up, lets you buy and sell in the chat, and prepares launches."],
       [<Link key="2" href="/launches" className="link">Discover</Link>, "Browse and search tokens launched on Bink."],
       [<Link key="3" href="/trade" className="link">Trade</Link>, "Two tap buys at a fixed size."],
       [<Link key="4" href="/portfolio" className="link">Wallet</Link>, "OKB and token balances for a connected wallet."],

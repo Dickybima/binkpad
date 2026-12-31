@@ -193,3 +193,7 @@ test("swap requests read the amount as written, and 10$ is never 10 OKB", () => 
   assert.equal(parseIntent("buy $10 of 0x1111111111111111111111111111111111111111").kind, "quote");
   assert.deepEqual(parseIntent("把 $bink 换成 OKB"), { kind: "sell", target: "bink" });
 });
+
+test("a trade without an amount asks for one", () => {
+  for (const q of ["swap $bink", "buy $bink", "buy bink", "买 $bink"]) assert.deepEqual(parseIntent(q), { kind: "quote", amount: 0, unit: "OKB", target: "bink" }, q);
+});

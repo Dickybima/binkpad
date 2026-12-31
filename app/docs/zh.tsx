@@ -9,7 +9,7 @@ export const SECTIONS_ZH: Section[] = [
   { group: "入门", id: "intro", title: "简介", body: <>
     <p>Bink 是 {CHAIN.name} 上以聊天为核心的代币发射台。每个代币都有自己的流动性池，可与 WOKB、USDG、USDC、USDe、USDT、xETH、xBTC 或 xSOL 配对。</p>
     <Table head={["页面", "现在能做什么"]} rows={[
-      [<Link key="1" href="/chat" className="link">聊天</Link>, "列出代币、查询单个代币，准备买入、卖出和发行。"],
+      [<Link key="1" href="/chat" className="link">聊天</Link>, "列出代币、查询单个代币，直接在聊天中买卖，并准备发行。"],
       [<Link key="2" href="/launches" className="link">发现</Link>, "浏览和搜索在 Bink 上发行的代币。"],
       [<Link key="3" href="/trade" className="link">交易</Link>, "以固定金额两步买入。"],
       [<Link key="4" href="/portfolio" className="link">钱包</Link>, "查看已连接钱包的 OKB 和代币余额。"],

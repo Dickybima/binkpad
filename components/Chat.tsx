@@ -2,11 +2,12 @@
 import { ArrowUp } from "lucide-react";
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { price, usd } from "@/lib/format";
+import { price, short, usd } from "@/lib/format";
 import type { AgentReply } from "@/lib/types";
 import { getJson } from "@/lib/useLive";
 import { Official } from "./Official";
 import { Logo } from "./Logo";
+import { TradePanel } from "./TradePanel";
 import { Avatar } from "./ui";
 import { useWallet } from "./Wallet";
 import { useT } from "./Lang";
@@ -91,6 +92,15 @@ export function Chat({ first }: { first: string }) {
                         <span className="text-right"><b className="font-display">{usd(t.marketCapUsd)}</b><span className="block font-mono text-[0.65rem] text-muted">{price(t.priceUsd)}</span></span>
                       </Link>
                     ))}
+                  </div>
+                )}
+                {m.trade && (
+                  <div className="mt-3 max-w-md">
+                    <Link href={`/token/${m.trade.token.address}`} className="mb-3 flex min-w-0 items-center gap-3 hover:underline">
+                      <Avatar symbol={m.trade.token.symbol} image={m.trade.token.image} size={34} />
+                      <span className="min-w-0 flex-1 truncate font-semibold"><Official t={m.trade.token} />{m.trade.token.name} <span className="font-mono text-xs font-normal text-muted">${m.trade.token.symbol} · {short(m.trade.token.address)}</span></span>
+                    </Link>
+                    <TradePanel t={m.trade.token} startSide={m.trade.side} startAmount={m.trade.amount} />
                   </div>
                 )}
                 {m.link && <Link href={m.link.href} className="btn btn-main mt-3">{tr(m.link.label)}</Link>}

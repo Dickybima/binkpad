@@ -13,6 +13,9 @@ const LISTS = {
 
 const caution = (t: Token) => (officialStatus(t) === "copy" ? "Careful: this uses the Bink name but it is not Bink's token. " : "");
 
+/** Buyers of a WOKB pair can pay in plain OKB, so that is what the chat calls it. */
+const unit = (t: Token) => (t.quote === "WOKB" ? "OKB" : t.quote);
+
 async function resolve(target: string): Promise<Token> {
   if (target === "newest" || target === "top") {
     const { tokens } = await listTokens(target === "newest" ? "latest" : "mcap", 1);
@@ -41,19 +44,19 @@ export async function answer(prompt: string, wallet: string): Promise<AgentReply
       case "quote": {
         if (!intent.target) return { text: "Which token? Give me a ticker like $BINK or a contract address." };
         const t = await resolve(intent.target);
+        if (!intent.amount) return { text: `${caution(t)}How much $${t.symbol} do you want to buy? Pick an amount below.`, trade: { token: t, side: "buy", amount: "" } };
         // Requests come in OKB or dollars; the pool may be paired with something else.
         let pay = intent.amount;
         if (intent.unit !== t.quote) {
           const from = intent.unit === "USD" ? 1 : (await quotePrices()).OKB;
-          if (!from || !t.quoteUsd) return { text: `I could not price that just now. Try an amount in ${t.quote} on its page instead.`, tokens: [t] };
+          if (!from || !t.quoteUsd) return { text: `I could not price that just now. Enter an amount in ${unit(t)} below instead.`, trade: { token: t, side: "buy", amount: "" } };
           pay = (intent.amount * from) / t.quoteUsd;
         }
         const size = plain(pay, quoteOf(t.quote).decimals);
         const q = await getQuote(t.address, "buy", size);
         return {
-          text: `${caution(t)}${fmt(Number(q.amountIn))} ${t.quote} gets you about ${fmt(Number(q.amountOut))} $${t.symbol} after the ${q.feePct}% trading fee. Nothing is bought until you confirm it in your wallet.`,
-          tokens: [t],
-          link: { href: `/token/${t.address}?side=buy&amount=${size}`, label: "Review this buy" },
+          text: `${caution(t)}${fmt(Number(q.amountIn))} ${unit(t)} gets you about ${fmt(Number(q.amountOut))} $${t.symbol} after the ${q.feePct}% trading fee. Nothing is bought until you confirm it in your wallet.`,
+          trade: { token: t, side: "buy", amount: size },
         };
       }
       case "launch": {
@@ -78,7 +81,7 @@ export async function answer(prompt: string, wallet: string): Promise<AgentReply
       case "sell": {
         if (!intent.target) return { text: "Which token do you want to sell? Give me its ticker or contract address." };
         const t = await resolve(intent.target);
-        return { text: `Choose how much $${t.symbol} to sell on its page. You will see the exact ${t.quote} you get before anything is sent.`, tokens: [t], link: { href: `/token/${t.address}?side=sell`, label: `Sell $${t.symbol}` } };
+        return { text: `${caution(t)}Choose how much $${t.symbol} to sell below. You will see the ${t.quote} you get before anything is sent.`, trade: { token: t, side: "sell", amount: "" } };
       }
       default:
         return { text: "I can list new or big tokens, look up a ticker or address, prepare a buy in OKB or dollars, prepare a sale, start a launch form, and check creator fees. Try “How is $BINK doing?”" };
