@@ -38,9 +38,5 @@ export type TokenList = { total: number; tokens: Token[] };
 export type Quote = { side: "buy" | "sell"; amountIn: string; amountOut: string; feePct: number };
 export type Fees = { totalUsd: number | null; tokens: (Token & { claim: number })[] };
 
-export type Model = {
-  id: string; name: string; provider: string; inputs: string[]; context: number; maxOutput: number | null; created: number;
-  input: number; output: number; cacheRead: number | null; cacheWrite: number | null;
-};
 
 export type AgentReply = { text: string; tokens?: Token[]; link?: { href: string; label: string } };

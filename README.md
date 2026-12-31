@@ -32,12 +32,11 @@ The currencies and their opening prices are in `lib/quotes.ts`, and the launchpa
 - Tokens, prices, quotes, fees, balances: X Layer RPC (`lib/market.ts`, `lib/rpc.ts`).
 - Trade history, 24h volume and change: GeckoTerminal, which takes a few minutes to index a new pool.
 - OKB in dollars: CoinGecko, then GeckoTerminal.
-- Model catalog: OpenRouter.
 
 Rankings, search and creator fees cover the 300 newest launches. Beyond that the site needs an indexer.
 
 ## Not open yet
 
-Autopilot, the LLM gateway and API keys.
+Autopilot.
 
 Other scripts: `npm test`, `npm run typecheck`, `npm run build`.

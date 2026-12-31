@@ -7,7 +7,7 @@ import { memo } from "./memo";
 import { decodeMetadata } from "./metadata";
 import { quoteAt, quoteOf, QUOTES, type QuoteSymbol } from "./quotes";
 import { ChainError, quoteSwap, readContract, RevertError } from "./rpc";
-import type { Fees, Model, Quote, Sort, Token, TokenList, TokenPage, Trade } from "./types";
+import type { Fees, Quote, Sort, Token, TokenList, TokenPage, Trade } from "./types";
 import { poolId, priceFromSqrt } from "./uniswap";
 
 /** Rankings and search look at this many of the newest launches. */
@@ -186,27 +186,5 @@ export async function getFees(wallet: string): Promise<Fees> {
   const value = (r: (typeof rows)[number]) => r.claim * (r.quoteUsd ?? 0);
   const priced = rows.every((r) => r.quoteUsd !== null || !r.claim);
   return { totalUsd: priced ? rows.reduce((n, r) => n + value(r), 0) : null, tokens: rows.sort((a, b) => value(b) - value(a)) };
-}
-
-export async function getModels(): Promise<Model[]> {
-  const body = await json("https://openrouter.ai/api/v1/models", 3600);
-  if (!body) throw new MarketError("The model catalog is unavailable right now.", 503);
-  const perMillion = (v: unknown) => { const n = maybe(v); return n === null ? null : n * 1e6; };
-  return (body.data as Raw[])
-    .filter((m) => num(m.pricing?.prompt) >= 0 && num(m.pricing?.completion) >= 0)
-    .map((m) => {
-      const [provider, name] = str(m.name).includes(": ") ? str(m.name).split(/: (.+)/) : [str(m.id).split("/")[0], str(m.name)];
-      return {
-        id: str(m.id), name, provider,
-        inputs: m.architecture?.input_modalities ?? ["text"],
-        context: num(m.context_length),
-        maxOutput: m.top_provider?.max_completion_tokens ?? null,
-        created: num(m.created),
-        input: perMillion(m.pricing?.prompt) ?? 0,
-        output: perMillion(m.pricing?.completion) ?? 0,
-        cacheRead: perMillion(m.pricing?.input_cache_read),
-        cacheWrite: perMillion(m.pricing?.input_cache_write),
-      };
-    });
 }
 
