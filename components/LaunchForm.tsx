@@ -69,7 +69,7 @@ export function LaunchForm(start: { name: string; symbol: string }) {
 
   return (
     <Page>
-      <PageHead eyebrow="Launch" title="Launch a token">One billion supply in its own Uniswap v4 pool on X Layer, with the liquidity locked for good. Rather talk it through? Ask the <Link href="/chat" className="link text-fg">agent</Link>.</PageHead>
+      <PageHead eyebrow="Launch" title="Launch a token">One billion supply in its own pool on X Layer, with the liquidity locked for good. Rather talk it through? Ask the <Link href="/chat" className="link text-fg">agent</Link>.</PageHead>
       {!LAUNCHPAD && <div className="mb-6"><Note>The launchpad contract is not live yet. You can fill in and preview a token, but nothing will be sent.</Note></div>}
       <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
         <div className="panel grid gap-6 p-6">

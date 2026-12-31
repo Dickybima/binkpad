@@ -9,7 +9,7 @@ import { WalletProvider } from "@/components/Wallet";
 
 export const metadata: Metadata = {
   title: { default: "Bink: ask, trade, launch", template: "%s · Bink" },
-  description: "Bink is an onchain agent and Uniswap v4 launchpad for X Layer. Research, trade and launch tokens by chatting.",
+  description: "Bink is an onchain agent and token launchpad on X Layer. Research, trade and launch tokens by chatting.",
 };
 export const viewport: Viewport = { themeColor: "#0b0b0d", viewportFit: "cover" };
 
