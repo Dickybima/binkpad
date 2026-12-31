@@ -1,0 +1,60 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { Note, Page, PageHead } from "@/components/ui";
+import { CHAIN } from "@/lib/config";
+export const metadata: Metadata = { title: "Docs" };
+
+function Table({ head, rows }: { head: string[]; rows: React.ReactNode[][] }) {
+  return <div className="my-5 overflow-x-auto rounded-md border border-line"><table className="w-full min-w-[30rem] text-left text-sm"><thead className="bg-panel"><tr>{head.map((h) => <th key={h} className="eyebrow px-4 py-3 font-normal">{h}</th>)}</tr></thead><tbody className="divide-y divide-line border-t border-line">{rows.map((r, i) => <tr key={i}>{r.map((c, j) => <td key={j} className="px-4 py-3 text-fg/85">{c}</td>)}</tr>)}</tbody></table></div>;
+}
+const Code = ({ children }: { children: string }) => <pre className="panel my-5 overflow-x-auto p-4 text-sm leading-relaxed"><code>{children}</code></pre>;
+
+const SECTIONS: { group: string; id: string; title: string; body: React.ReactNode }[] = [
+  { group: "Getting started", id: "intro", title: "Introduction", body: <>
+    <p>Bink is a chat first way to follow the token launchpad on {CHAIN.name}. Ask about a token in plain words and it answers from live market data, with exact quotes from the token&apos;s own pool.</p>
+    <Table head={["Page", "What it does today"]} rows={[
+      [<Link key="1" href="/chat" className="link">Chat</Link>, "Lists tokens, looks one up, quotes buys, prepares the launch form."],
+      [<Link key="2" href="/launches" className="link">Discover</Link>, "Browse and search all launchpad tokens."],
+      [<Link key="3" href="/trade" className="link">Trade</Link>, "Exact buy quotes for HYPE pairs."],
+      [<Link key="4" href="/portfolio" className="link">Wallet</Link>, "HYPE and token balances for a connected wallet."],
+      [<Link key="5" href="/fees" className="link">Creator fees</Link>, "Claimable fees for a connected wallet, read only."],
+    ]} />
+    <Note>Bink does not send transactions yet. Swaps, launches, fee claims, Autopilot, the LLM gateway and API keys are marked in the app as not open.</Note></> },
+  { group: "Getting started", id: "wallets", title: "Signing in", body: <>
+    <p>Sign in with a browser wallet such as MetaMask or Rabby. Bink asks for your address and nothing else: no signature, no approval, no seed phrase. Signing out makes Bink forget the wallet.</p>
+    <Table head={["Setting", "Value"]} rows={[["Network", CHAIN.name], ["Chain ID", String(CHAIN.id)], ["Gas token", CHAIN.gas], ["RPC", <code key="r">{CHAIN.rpc}</code>]]} /></> },
+  { group: "Using Bink", id: "agent", title: "The agent", body: <>
+    <p>The agent recognises a fixed set of requests and answers them from market data. It is not a language model, so it will say so when a question is outside its range.</p>
+    <Table head={["Request", "Example"]} rows={[["Lists", "“Show the tokens closest to graduating”"], ["Research", "“How is $BLOB doing?”"], ["Quotes", "“Buy $20 of $UNSEEN”"], ["Launch prep", "“Launch Moon Cat, ticker MCAT”"], ["Fees", "“How much can I claim in fees?”"]]} />
+    <p>Tickers are not unique. Compare the contract address before you act on any answer.</p></> },
+  { group: "Using Bink", id: "tokens", title: "Tokens and graduation", body: <>
+    <p>Launchpad tokens trade in their own Uniswap v4 pool from the start. Graduation is a price level inside that pool: progress runs from 0% at the opening price to 100% at the line, and crossing it changes neither the pool nor the address.</p>
+    <p>Every trade pays a fee between 1% and 10%, fixed when the token launched. Quotes on Bink already include it.</p></> },
+  { group: "Using Bink", id: "club", title: "Club", body: <p>Club will be open to wallets holding at least 1,000,000 $BINK. The token has not launched. See the <Link href="/club" className="link">Club page</Link> for its status.</p> },
+  { group: "Developers", id: "api", title: "Market API", body: <>
+    <p>Read only JSON over HTTPS. No key needed. Errors come back as <code>{`{"error":"message"}`}</code> with a matching status code.</p>
+    <Table head={["Endpoint", "Returns"]} rows={[
+      [<code key="1">GET /api/v1/token-launches</code>, "Tokens. Query: sort (latest, mcap, graduating, graduated), limit 1 to 100, offset 0 to 200, q."],
+      [<code key="2">GET /api/v1/tokens/{"{address or ticker}"}</code>, "One token with its recent trades."],
+      [<code key="3">GET /api/v1/quote</code>, "A quote. Query: token (address), side (buy, sell), amount."],
+      [<code key="4">GET /api/v1/token-launches/{"{wallet}"}/fees</code>, "Claimable creator fees for a wallet."],
+    ]} />
+    <Code>{`curl "https://your-bink-domain/api/v1/token-launches?sort=mcap&limit=5"`}</Code></> },
+  { group: "Reference", id: "security", title: "Security", body: <ul>
+    <li>Bink never holds funds or keys and never asks for a seed phrase.</li>
+    <li>Launchpad contracts are third party code and may contain bugs.</li>
+    <li>Anyone can launch a token under any name. A listing here is not an endorsement.</li></ul> },
+];
+
+export default function Docs() {
+  const groups = [...new Set(SECTIONS.map((s) => s.group))];
+  return (
+    <Page>
+      <PageHead eyebrow="Documentation" title="How Bink works">What you can do today, how the launchpad prices tokens, and how to read the same data from your own code.</PageHead>
+      <div className="grid gap-10 lg:grid-cols-[13rem_minmax(0,1fr)]">
+        <nav aria-label="On this page" className="hidden self-start lg:sticky lg:top-8 lg:block">{groups.map((g) => <div key={g} className="mb-5"><p className="eyebrow mb-2">{g}</p>{SECTIONS.filter((s) => s.group === g).map((s) => <a key={s.id} href={`#${s.id}`} className="block rounded-md px-3 py-1.5 text-sm text-muted hover:bg-panel2 hover:text-fg">{s.title}</a>)}</div>)}</nav>
+        <div className="docs min-w-0 max-w-3xl">{SECTIONS.map((s) => <section key={s.id}><h2 id={s.id}>{s.title}</h2>{s.body}</section>)}</div>
+      </div>
+    </Page>
+  );
+}
