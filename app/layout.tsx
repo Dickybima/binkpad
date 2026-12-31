@@ -16,7 +16,7 @@ export const metadata: Metadata = {
   openGraph: { siteName: "Bink", type: "website", url: "./" },
   title: { default: "Bink: ask, trade, launch", template: "%s · Bink" },
   description: "Bink is an onchain agent and token launchpad on X Layer. Research, trade and launch tokens by chatting.",
-  twitter: { card: "summary", site: "@binkpad_fun" },
+  twitter: { card: "summary_large_image", site: "@binkpad_fun" },
 };
 export const viewport: Viewport = { themeColor: "#0b0b0d", viewportFit: "cover" };
 
