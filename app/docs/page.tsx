@@ -19,7 +19,7 @@ const SECTIONS: { group: string; id: string; title: string; body: React.ReactNod
       [<Link key="4" href="/portfolio" className="link">Wallet</Link>, "OKB and token balances for a connected wallet."],
       [<Link key="5" href="/fees" className="link">Creator fees</Link>, "See and claim what your tokens earned."],
     ]} />
-    <Note>Autopilot is not open yet, and the app says so.</Note></> },
+    <Note>Autopilot is coming soon.</Note></> },
   { group: "Getting started", id: "wallets", title: "Signing in", body: <>
     <p>Sign in with a browser wallet such as MetaMask or Rabby. Signing in shares your address and nothing else. Each transaction is checked against the chain first, then shown in your wallet for approval. Signing out makes Bink forget the wallet.</p>
     <Table head={["Setting", "Value"]} rows={[["Network", CHAIN.name], ["Chain ID", String(CHAIN.id)], ["Gas token", CHAIN.gas], ["RPC", <code key="r">{CHAIN.rpc}</code>]]} /></> },

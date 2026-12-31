@@ -36,7 +36,7 @@ The currencies and their opening prices are in `lib/quotes.ts`, and the launchpa
 
 Rankings, search and creator fees cover the 300 newest launches. Beyond that the site needs an indexer.
 
-## Not open yet
+## Coming soon
 
 Autopilot.
 

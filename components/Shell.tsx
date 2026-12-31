@@ -8,12 +8,12 @@ import { short } from "@/lib/format";
 import { Logo } from "./Logo";
 import { useWallet } from "./Wallet";
 
-type Item = { href: string; label: string; icon: LucideIcon };
+type Item = { href: string; label: string; icon: LucideIcon; soon?: boolean };
 const NAV: { title: string; items: Item[] }[] = [
   { title: "Agent", items: [
     { href: "/chat", label: "Chat", icon: MessageSquare },
     { href: "/portfolio", label: "Wallet", icon: Wallet },
-    { href: "/autopilot", label: "Autopilot", icon: Bot },
+    { href: "/autopilot", label: "Autopilot", icon: Bot, soon: true },
     { href: "/trade", label: "Trade", icon: ChartCandlestick },
   ] },
   { title: "Explore", items: [
@@ -76,13 +76,14 @@ export function Shell({ children }: { children: React.ReactNode }) {
                 {group.title}<ChevronDown size={14} className="transition-transform group-not-open:-rotate-90" />
               </summary>
               <div className="grid gap-0.5">
-                {group.items.map(({ href, label, icon: Icon }) => {
+                {group.items.map(({ href, label, icon: Icon, soon }) => {
                   const active = path === href;
                   const external = href.startsWith("http");
                   return (
                     <Link key={href} href={href} aria-current={active ? "page" : undefined} {...(external ? { target: "_blank", rel: "noreferrer" } : {})}
                       className={`flex h-9 items-center gap-3 rounded-md border-l-2 px-2.5 text-[0.9rem] ${active ? "border-acid bg-panel2" : "border-transparent text-fg/80 hover:bg-panel2 hover:text-fg"}`}>
                       <Icon size={17} strokeWidth={1.75} className={active ? "text-acid" : ""} />{label}
+                      {soon && <span className="ml-auto rounded-[3px] border border-acid/50 px-1.5 py-1 font-mono text-[0.6rem] uppercase leading-none text-acid">Coming soon</span>}
                     </Link>
                   );
                 })}
