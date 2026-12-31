@@ -1,5 +1,5 @@
 "use client";
-import { Check, Copy, ExternalLink, Share2 } from "lucide-react";
+import { Check, Copy, ExternalLink, Globe, Send, Share2, X } from "lucide-react";
 import { useState } from "react";
 import type { Address } from "viem";
 import { LAUNCHPAD } from "@/lib/config";
@@ -14,7 +14,7 @@ import { Official } from "./Official";
 import { TradePanel } from "./TradePanel";
 import { Avatar, Page, Stats } from "./ui";
 
-const SOCIAL = { twitter: "X", telegram: "Telegram", website: "Website" };
+const SOCIAL = [["twitter", "Twitter", X], ["telegram", "Telegram", Send], ["website", "Website", Globe]] as const;
 
 function CopyButton({ value, children, className }: { value: () => string; children: React.ReactNode; className: string }) {
   const [done, setDone] = useState(false);
@@ -39,8 +39,10 @@ export function TokenView({ initial, side, amount: size }: { initial: TokenPage;
             <span className="chip" suppressHydrationWarning>Launched {ago(t.createdAt)}</span>
             <span className="chip font-mono">by {short(t.creator)}</span>
             <a href={`https://www.geckoterminal.com/x-layer/pools/${poolId(LAUNCHPAD as Address, quoteOf(t.quote).address, t.address)}`} target="_blank" rel="noreferrer" className="chip"><ExternalLink size={12} />GeckoTerminal</a>
-            {Object.entries(t.socials).map(([k, url]) => <a key={k} href={url} target="_blank" rel="noreferrer nofollow ugc" className="chip"><ExternalLink size={12} />{SOCIAL[k as keyof typeof SOCIAL]}</a>)}
           </div>
+          {SOCIAL.some(([key]) => t.socials[key]) && <div role="group" aria-label="Token links" className="mt-3 flex flex-wrap gap-2">
+            {SOCIAL.map(([key, label, Icon]) => t.socials[key] && <a key={key} href={t.socials[key]} title={t.socials[key]} target="_blank" rel="noreferrer nofollow ugc" className="chip border-acid/50! text-acid!"><Icon size={13} />{label}</a>)}
+          </div>}
         </div>
         <div className="flex gap-3"><CopyButton value={() => location.href} className="btn btn-line text-xs!">Copy link</CopyButton><button onClick={share} className="btn btn-main text-xs!"><Share2 size={14} />Share on X</button></div>
       </header>
