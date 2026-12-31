@@ -25,7 +25,7 @@ const SECTIONS: { group: string; id: string; title: string; body: React.ReactNod
     <Table head={["Setting", "Value"]} rows={[["Network", CHAIN.name], ["Chain ID", String(CHAIN.id)], ["Gas token", CHAIN.gas], ["RPC", <code key="r">{CHAIN.rpc}</code>]]} /></> },
   { group: "Using Bink", id: "agent", title: "The agent", body: <>
     <p>The agent recognises a fixed set of requests and answers them from market data. It never sends a transaction itself. It is not a language model, so it will say so when a question is outside its range.</p>
-    <Table head={["Request", "Example"]} rows={[["Lists", "“Show the newest tokens”"], ["Research", "“How is $BLOB doing?”"], ["Trades", "“Buy $20 of $BLOB”, “Sell my $BLOB”"], ["Launch prep", "“Launch Binkpad, ticker BINK”"], ["Fees", "“How much can I claim in fees?”"]]} />
+    <Table head={["Request", "Example"]} rows={[["Lists", "“Show the newest tokens”"], ["Research", "“How is $BINK doing?”"], ["Trades", "“Buy $20 of $BINK”, “Sell my $BINK”"], ["Launch prep", "“Launch Binkpad, ticker BINK”"], ["Fees", "“How much can I claim in fees?”"]]} />
     <p>Tickers are not unique. Compare the contract address before you act on any answer.</p></> },
   { group: "Using Bink", id: "tokens", title: "Tokens and pools", body: <>
     <p>The full supply of one billion tokens goes into a Uniswap v4 pool at launch, at an opening value of about 30 WOKB. Other pairs open at a fixed amount that was worth about the same, $2,700, when the launchpad was set up. There is no bonding curve and nothing to graduate from: the token trades on Uniswap from its first second, and neither the pool nor the address ever changes. GeckoTerminal usually lists a new pool within a few minutes.</p>

@@ -36,7 +36,7 @@ export async function answer(prompt: string, wallet: string): Promise<AgentReply
         };
       }
       case "quote": {
-        if (!intent.target) return { text: "Which token? Give me a ticker like $BLOB or a contract address." };
+        if (!intent.target) return { text: "Which token? Give me a ticker like $BINK or a contract address." };
         const t = await resolve(intent.target);
         // Requests come in OKB or dollars; the pool may be paired with something else.
         let pay = intent.amount;
@@ -78,7 +78,7 @@ export async function answer(prompt: string, wallet: string): Promise<AgentReply
         return { text: `Choose how much $${t.symbol} to sell on its page. You will see the exact ${t.quote} you get before anything is sent.`, tokens: [t], link: { href: `/token/${t.address}?side=sell`, label: `Sell $${t.symbol}` } };
       }
       default:
-        return { text: "I can list new or big tokens, look up a ticker or address, prepare a buy in OKB or dollars, prepare a sale, start a launch form, and check creator fees. Try “How is $BLOB doing?”" };
+        return { text: "I can list new or big tokens, look up a ticker or address, prepare a buy in OKB or dollars, prepare a sale, start a launch form, and check creator fees. Try “How is $BINK doing?”" };
     }
   } catch (e) {
     if (e instanceof MarketError) return { text: e.status === 404 ? "I could not find that token. Try its contract address." : e.message };

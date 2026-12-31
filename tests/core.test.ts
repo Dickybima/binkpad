@@ -37,7 +37,7 @@ test("agent understands every prompt suggested in the interface", () => {
     ["How much can I claim in fees?", { kind: "fees" }],
     ["What's in my wallet?", { kind: "wallet" }],
     ["Show me the newest tokens", { kind: "list", sort: "latest" }],
-    ["How is $BLOB doing?", { kind: "token", target: "BLOB" }],
+    ["How is $BINK doing?", { kind: "token", target: "BINK" }],
   ];
   for (const [prompt, want] of cases) assert.deepEqual(parseIntent(prompt), want, prompt);
 });
