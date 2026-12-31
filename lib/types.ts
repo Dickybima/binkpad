@@ -31,6 +31,8 @@ export type TokenDetail = Token & {
 };
 
 export type Trade = { side: "buy" | "sell"; trader: string; quote: number; tokens: number; timestamp: number; txHash: string };
+/** A trade of any Bink token, for the running feed. */
+export type FeedTrade = Omit<Trade, "trader"> & { token: Token; usd: number | null };
 export type TokenPage = { token: TokenDetail; trades: Trade[]; tradesReady: boolean };
 
 export type Sort = "latest" | "mcap";

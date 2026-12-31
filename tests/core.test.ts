@@ -7,6 +7,7 @@ import { decodeImage, decodeMetadata, encodeMetadata } from "../lib/metadata.ts"
 import { memo } from "../lib/memo.ts";
 import { readQuote } from "../lib/uniswap.ts";
 import { officialStatus, OFFICIAL_WALLET } from "../lib/official.ts";
+import { readSwap, SWAP_TOPIC } from "../lib/swaps.ts";
 import { parseIntent } from "../lib/intent.ts";
 
 test("prices keep four significant digits without exponents", () => {
@@ -128,4 +129,13 @@ test("chart zoom keeps the candle under the pointer and stays in range", () => {
   assert.equal(zoom(200, v, 0.0001).count, 8);
   assert.deepEqual(zoom(200, mid, 1000, 0.3), { count: 200, back: 0 });
   assert.equal(firstShown(3, defaultView(3)), 0);
+});
+
+test("swap logs read as buys and sells in the pair currency", () => {
+  assert.equal(SWAP_TOPIC, "0x40e9cecb9f5f1f1c5b9c97dec2917b7ee92e57ba5563708daca94dd84ad7112f");
+  const word = (n: bigint) => BigInt.asUintN(256, n).toString(16).padStart(64, "0");
+  const id = `0x${"ab".repeat(32)}` as const;
+  const log = (quote: bigint, tokens: bigint) => ({ topics: [SWAP_TOPIC, id, `0x${"0".repeat(64)}` as const], data: `0x${[quote, tokens, 1n, 1n, 0n, 0n].map(word).join("")}` as const, blockNumber: "0x1" as const, transactionHash: id });
+  assert.deepEqual(readSwap(log(-5_000_000n, 2n * 10n ** 18n), 6), { pool: id, side: "buy", quote: 5, tokens: 2 });
+  assert.deepEqual(readSwap(log(3n * 10n ** 18n, -(10n ** 18n)), 18), { pool: id, side: "sell", quote: 3, tokens: 1 });
 });

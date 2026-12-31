@@ -1,7 +1,8 @@
 import Link from "next/link";
+import { Feed } from "@/components/Feed";
 import { AskBox, Discover } from "@/components/Home";
 import { Logo } from "@/components/Logo";
-import { Avatar, Stats } from "@/components/ui";
+import { Stats } from "@/components/ui";
 import { count, usd } from "@/lib/format";
 import { getStats, listTokens } from "@/lib/market";
 
@@ -16,9 +17,8 @@ const STEPS = [
 const FACTS = [["Launch cost", "Free, only gas"], ["Trading fee", "1% to 10%, you pick"], ["Liquidity", "Locked for good"], ["Paired with", "WOKB, dollars, BTC, ETH, SOL"]];
 
 export default async function Home() {
-  const [stats, top, fresh] = await Promise.all([
+  const [stats, fresh] = await Promise.all([
     getStats().catch(() => null),
-    listTokens("mcap", 20).catch(() => null),
     listTokens("latest", 8).catch(() => null),
   ]);
   return (
@@ -40,21 +40,7 @@ export default async function Home() {
         </div>
       </section>
 
-      {top && top.tokens.length > 7 && (
-        <div className="overflow-hidden border-y border-line bg-panel">
-          <div className="marquee flex w-max">
-            {[0, 1].map((copy) => (
-              <div key={copy} aria-hidden={copy === 1} className="flex">
-                {top.tokens.map((t) => (
-                  <Link key={t.address} href={`/token/${t.address}`} tabIndex={copy ? -1 : undefined} className="flex h-11 items-center gap-2 px-5 font-mono text-xs hover:bg-panel2">
-                    <Avatar symbol={t.symbol} image={t.image} size={18} /><b>${t.symbol}</b><span className="text-muted">{usd(t.marketCapUsd)}</span>
-                  </Link>
-                ))}
-              </div>
-            ))}
-          </div>
-        </div>
-      )}
+      <Feed />
 
       <div className="mx-auto max-w-[74rem] px-4 pb-16 sm:px-8">
         <Discover initial={fresh} />

@@ -1,5 +1,5 @@
 import "server-only";
-import { formatUnits, parseUnits, zeroAddress, type Address } from "viem";
+import { formatUnits, parseUnits, toHex, zeroAddress, type Address } from "viem";
 import { LAUNCHPAD } from "./config";
 import { isAddress } from "./format";
 import { launchpadAbi, SUPPLY } from "./launchpad";
@@ -7,9 +7,10 @@ import { memo } from "./memo";
 import { decodeMetadata } from "./metadata";
 import { quoteAt, quoteOf, QUOTES, type QuoteSymbol } from "./quotes";
 import { officialStatus } from "./official";
-import { ChainError, quoteSwap, readContract, RevertError } from "./rpc";
-import type { Fees, Quote, Sort, Token, TokenList, TokenPage, Trade, Treasury } from "./types";
-import { poolId, priceFromSqrt } from "./uniswap";
+import { ChainError, quoteSwap, readContract, RevertError, rpc } from "./rpc";
+import { readSwap, SWAP_TOPIC, type SwapLog } from "./swaps";
+import type { FeedTrade, Fees, Quote, Sort, Token, TokenList, TokenPage, Trade, Treasury } from "./types";
+import { POOL_MANAGER, poolId, priceFromSqrt } from "./uniswap";
 
 /** Rankings and search look at this many of the newest launches. */
 export const WINDOW = 300;
@@ -141,14 +142,10 @@ async function findLaunch(id: string): Promise<View> {
   return view;
 }
 
-export async function getToken(id: string): Promise<TokenPage> {
-  const v = await findLaunch(id);
-  const pool = poolId(LAUNCHPAD as Address, v.quote, v.token);
-  const [usd, meta, info, history] = await Promise.all([quotePrices(), metadata(v.token), json(`${GECKO}/pools/${pool}`, 60), json(`${GECKO}/pools/${pool}/trades`, 30)]);
-  const stats = info?.data?.attributes;
-  const trades: Trade[] = (history?.data ?? []).map((row: Raw) => {
+function geckoTrades(history: Raw, token: string): Trade[] {
+  return (history?.data ?? []).map((row: Raw) => {
     const x = row.attributes ?? {};
-    const sell = str(x.from_token_address).toLowerCase() === v.token.toLowerCase();
+    const sell = str(x.from_token_address).toLowerCase() === token.toLowerCase();
     return {
       side: sell ? "sell" : "buy",
       trader: str(x.tx_from_address),
@@ -158,6 +155,14 @@ export async function getToken(id: string): Promise<TokenPage> {
       txHash: str(x.tx_hash),
     };
   });
+}
+
+export async function getToken(id: string): Promise<TokenPage> {
+  const v = await findLaunch(id);
+  const pool = poolId(LAUNCHPAD as Address, v.quote, v.token);
+  const [usd, meta, info, history] = await Promise.all([quotePrices(), metadata(v.token), json(`${GECKO}/pools/${pool}`, 60), json(`${GECKO}/pools/${pool}/trades`, 30)]);
+  const stats = info?.data?.attributes;
+  const trades = geckoTrades(history, v.token);
   return {
     token: { ...toToken(v, usd), description: meta.description, socials: meta.socials, volume24hUsd: maybe(stats?.volume_usd?.h24), change24h: maybe(stats?.price_change_percentage?.h24) },
     trades,
@@ -214,4 +219,69 @@ export async function getTreasury(): Promise<Treasury> {
     return { quote: q.symbol, amount, usd: amount === 0 ? 0 : price === undefined ? null : amount * price };
   });
   return { address: state[0], totalUsd: balances.some((b) => b.usd === null) ? null : balances.reduce((n, b) => n + b.usd!, 0), balances };
+}
+
+const FEED = 24;
+/** The public endpoint answers for at most 100 blocks, which is about 100 seconds. */
+const LOG_BLOCKS = 99;
+/** Trades already seen, so the feed survives gaps in either source. */
+const seenTrades = new Map<string, Omit<FeedTrade, "usd" | "token"> & { token: string }>();
+
+/** The latest trades of tokens launched on Bink, and of nothing else on X Layer. */
+export const getFeed = () => memo("feed", 4, loadFeed);
+
+async function loadFeed(): Promise<FeedTrade[]> {
+  const { tokens } = await launches();
+  if (!LAUNCHPAD || !tokens.length) return [];
+  const pools = new Map(tokens.map((t) => [poolId(LAUNCHPAD as Address, quoteOf(t.quote).address, t.address).toLowerCase(), t]));
+  const remember = (pool: string, t: Token, x: Omit<Trade, "trader">, replace: boolean) => {
+    const key = `${x.txHash.toLowerCase()}:${pool}:${x.side}`;
+    if (replace || !seenTrades.has(key)) seenTrades.set(key, { token: t.address, side: x.side, quote: x.quote, tokens: x.tokens, timestamp: x.timestamp, txHash: x.txHash });
+  };
+  await Promise.all([liveSwaps(pools, remember), olderSwaps(pools, remember)]);
+
+  const newest = [...seenTrades].filter(([, x]) => x.quote > 0 && x.tokens > 0).sort((a, b) => b[1].timestamp - a[1].timestamp).slice(0, 200);
+  seenTrades.clear();
+  for (const [key, x] of newest) seenTrades.set(key, x);
+  const byAddress = new Map(tokens.map((t) => [t.address, t]));
+  return newest.flatMap(([, x]) => {
+    const token = byAddress.get(x.token as Address);
+    return token ? [{ ...x, token, usd: token.quoteUsd && x.quote * token.quoteUsd }] : [];
+  }).slice(0, FEED);
+}
+
+type Remember = (pool: string, t: Token, x: Omit<Trade, "trader">, replace: boolean) => void;
+
+/** Straight from the chain, within seconds of the trade. */
+async function liveSwaps(pools: Map<string, Token>, remember: Remember) {
+  try {
+    const head = Number((await rpc("eth_blockNumber", [])).result);
+    const { result } = await rpc("eth_getLogs", [{ address: POOL_MANAGER, topics: [SWAP_TOPIC, [...pools.keys()]], fromBlock: toHex(Math.max(0, head - LOG_BLOCKS)), toBlock: toHex(head) }]);
+    for (const log of (result ?? []) as SwapLog[]) {
+      const pool = log.topics[1].toLowerCase(), t = pools.get(pool);
+      if (!t) continue;
+      const x = readSwap(log, quoteOf(t.quote).decimals);
+      // X Layer makes a block every second, so the distance from the head is the age.
+      const timestamp = Math.floor(Date.now() / 1000) - (head - Number(log.blockNumber));
+      const known = seenTrades.get(`${log.transactionHash.toLowerCase()}:${pool}:${x.side}`);
+      remember(pool, t, { ...x, timestamp: known?.timestamp ?? timestamp, txHash: log.transactionHash }, true);
+    }
+  } catch (e) {
+    if (!(e instanceof ChainError)) throw e;
+  }
+}
+
+/** Anything older comes from GeckoTerminal, for the few busiest pools to stay inside its rate limit. */
+async function olderSwaps(pools: Map<string, Token>, remember: Remember) {
+  const ids = [...pools].sort(([, a], [, b]) => b.createdAt - a.createdAt).map(([id]) => id);
+  const big = [...pools].sort(([, a], [, b]) => (b.marketCapUsd ?? 0) - (a.marketCapUsd ?? 0)).map(([id]) => id);
+  const pick = [...new Set([...ids.slice(0, 15), ...big.slice(0, 15)])].sort();
+  const info = await json(`${GECKO}/pools/multi/${pick.join(",")}`, 120);
+  const volume = (p: Raw) => num(p.attributes?.volume_usd?.h24);
+  const busy = ((info?.data ?? []) as Raw[]).filter((p) => volume(p) > 0).sort((a, b) => volume(b) - volume(a)).slice(0, 5);
+  await Promise.all(busy.map(async (p) => {
+    const pool = str(p.attributes?.address).toLowerCase(), t = pools.get(pool);
+    if (!t) return;
+    for (const x of geckoTrades(await json(`${GECKO}/pools/${pool}/trades`, 60), t.address).slice(0, FEED)) remember(pool, t, x, false);
+  }));
 }
