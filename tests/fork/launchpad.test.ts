@@ -7,17 +7,20 @@ import { createPublicClient, createWalletClient, encodeAbiParameters, encodeFunc
 import { mnemonicToAccount } from "viem/accounts";
 import { CREATE2_FACTORY, planDeployment } from "../../lib/deploy.ts";
 import { launchpadAbi } from "../../lib/launchpad.ts";
+import { NATIVE, QUOTES, type QuoteToken } from "../../lib/quotes.ts";
 import { erc20Abi, PERMIT2, permit2Abi, POOL_MANAGER, poolId, priceFromSqrt, quoteCall, readQuote, routerAbi, swapCall, UNIVERSAL_ROUTER } from "../../lib/uniswap.ts";
 
 const PORT = Number(process.env.PORT ?? 8599);
+/** Groups that share one node each take their own four accounts. */
+const GROUP = Number(process.env.GROUP ?? 0);
 const url = `http://127.0.0.1:${PORT}`;
 const chain = { id: 196, name: "fork", nativeCurrency: { name: "OKB", symbol: "OKB", decimals: 18 }, rpcUrls: { default: { http: [url] } } } as const;
 const account = (addressIndex: number) => mnemonicToAccount("test test test test test test test test test test test junk", { addressIndex });
-const [deployer, creator, trader, treasury] = [0, 1, 2, 3].map(account);
+const [deployer, creator, trader, treasury] = [0, 1, 2, 3].map((i) => account(GROUP * 4 + i));
 const pub = createPublicClient({ chain, transport: http(url), pollingInterval: 50 });
 const wallet = createWalletClient({ chain, transport: http(url) });
 
-let anvil: ChildProcess;
+let anvil: ChildProcess | undefined;
 let pad: Address;
 let salt = 0;
 
@@ -30,31 +33,42 @@ async function send(tx: { from: typeof creator; to?: Address; data: Hex; value?:
 const read = (functionName: string, args: unknown[] = []) => pub.readContract({ address: pad, abi: launchpadAbi, functionName, args } as never) as Promise<never>;
 const held = (token: Address, who: Address) => pub.readContract({ address: token, abi: erc20Abi, functionName: "balanceOf", args: [who] });
 
-async function launch(over: Partial<{ name: string; symbol: string; metadata: Hex; to: Address; fee: number; salt: Hex; value: bigint }> = {}) {
-  const args = [over.name ?? "Moon Cat", over.symbol ?? "MCAT", over.metadata ?? "0x", over.to ?? creator.address, over.fee ?? 10_000, over.salt ?? toHex(++salt, { size: 32 })] as const;
+async function launch(over: Partial<{ name: string; symbol: string; metadata: Hex; to: Address; fee: number; salt: Hex; value: bigint; quote: Address; firstBuy: bigint }> = {}) {
+  const args = [over.name ?? "Moon Cat", over.symbol ?? "MCAT", over.metadata ?? "0x", over.to ?? creator.address, over.fee ?? 10_000, over.quote ?? zeroAddress, over.firstBuy ?? over.value ?? 0n, over.salt ?? toHex(++salt, { size: 32 })] as const;
   const { request, result } = await pub.simulateContract({ account: creator, address: pad, abi: launchpadAbi, functionName: "launch", args, value: over.value ?? 0n });
   const receipt = await pub.waitForTransactionReceipt({ hash: await wallet.writeContract(request) });
   assert.equal(receipt.status, "success");
   return { token: result, receipt };
 }
-async function quote(token: Address, side: "buy" | "sell", amount: bigint) {
-  const body = { jsonrpc: "2.0", id: 1, method: "eth_call", params: [{ from: trader.address, to: UNIVERSAL_ROUTER, data: quoteCall(pad, token, side, amount) }, "latest"] };
+async function quote(token: Address, side: "buy" | "sell", amount: bigint, quoteToken: Address = zeroAddress) {
+  const body = { jsonrpc: "2.0", id: 1, method: "eth_call", params: [{ from: trader.address, to: UNIVERSAL_ROUTER, data: quoteCall(pad, quoteToken, token, side, amount) }, "latest"] };
   const { error } = await (await fetch(url, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) })).json();
   const out = readQuote(error?.data);
   assert.ok(out, "router quote");
   return out;
 }
 const deadline = () => BigInt(Math.floor(Date.now() / 1000) + 3600);
-const buy = async (token: Address, value: bigint, min = 0n) => send({ from: trader, to: UNIVERSAL_ROUTER, value, data: swapCall(pad, token, "buy", value, min, deadline()) });
-async function sell(token: Address, amount: bigint, min = 0n) {
+const quoteToken = zeroAddress;
+const buy = async (token: Address, value: bigint, min = 0n) => send({ from: trader, to: UNIVERSAL_ROUTER, value, data: swapCall(pad, quoteToken, token, "buy", value, min, deadline()) });
+async function approve(token: Address, amount: bigint) {
   await pub.waitForTransactionReceipt({ hash: await wallet.writeContract({ account: trader, address: token, abi: erc20Abi, functionName: "approve", args: [PERMIT2, amount] }) });
   await pub.waitForTransactionReceipt({ hash: await wallet.writeContract({ account: trader, address: PERMIT2, abi: permit2Abi, functionName: "approve", args: [token, UNIVERSAL_ROUTER, amount, Number(deadline())] }) });
-  return send({ from: trader, to: UNIVERSAL_ROUTER, data: swapCall(pad, token, "sell", amount, min, deadline()) });
+}
+async function sell(token: Address, amount: bigint, min = 0n) {
+  await approve(token, amount);
+  return send({ from: trader, to: UNIVERSAL_ROUTER, data: swapCall(pad, zeroAddress, token, "sell", amount, min, deadline()) });
+}
+/** Sets a real pair currency's balance on the fork. */
+async function fund(q: QuoteToken, who: Address, amount: bigint) {
+  await pub.request({ method: "anvil_dealERC20", params: [who, q.address, toHex(amount)] } as never);
+  assert.equal(await held(q.address, who), amount);
 }
 
 before(async () => {
-  const bin = process.env.ANVIL ?? "node_modules/@foundry-rs/anvil-linux-amd64/bin/anvil";
-  anvil = spawn(bin, ["--fork-url", process.env.RPC_URL ?? "https://rpc.xlayer.tech", "--port", String(PORT), "--silent"], { stdio: "inherit" });
+  if (!process.env.SHARED_NODE) {
+    const bin = process.env.ANVIL ?? "node_modules/@foundry-rs/anvil-linux-amd64/bin/anvil";
+    anvil = spawn(bin, ["--fork-url", process.env.RPC_URL ?? "https://rpc.xlayer.tech", "--port", String(PORT), "--silent"], { stdio: "inherit" });
+  }
   for (let i = 0; ; i++) {
     if (await pub.getChainId().catch(() => 0)) break;
     assert.ok(i < 100, "anvil did not start");
@@ -67,6 +81,9 @@ before(async () => {
   const receipt = await send({ from: deployer, to: CREATE2_FACTORY, data: plan.data });
   pad = plan.address;
   console.log("deploy gas", receipt.gasUsed);
+  // The native pair is off at launch. Opening it here also covers adding a pair later.
+  assert.equal(await read("startTick", [zeroAddress]), 0);
+  await send({ from: treasury, to: pad, data: encodeFunctionData({ abi: launchpadAbi, functionName: "setQuote", args: [zeroAddress, NATIVE.startTick] }) });
 });
 after(() => { anvil?.kill(); });
 
@@ -78,7 +95,7 @@ test("a launch puts the whole supply in a v4 pool at the opening price", async (
   const v = (await read("get", [token])) as { sqrtPriceX96: bigint; name: string };
   const fdv = priceFromSqrt(v.sqrtPriceX96) * 1e9;
   assert.ok(fdv > 29.9 && fdv < 30.3, `opening value ${fdv}`);
-  assert.equal(await read("poolIdOf", [token]), poolId(pad, token));
+  assert.equal(await read("poolIdOf", [token]), poolId(pad, zeroAddress, token));
 });
 
 test("the first buy lands in the launch transaction", async () => {
@@ -89,8 +106,8 @@ test("the first buy lands in the launch transaction", async () => {
   assert.equal(await pub.getBalance({ address: pad }), 0n);
 });
 
-test("anyone can buy and sell through Uniswap's router at the quoted amount, for every fee", async () => {
-  for (const fee of [10_000, 20_000, 30_000, 50_000, 100_000]) {
+for (const fee of [10_000, 20_000, 30_000, 50_000, 100_000]) {
+  test(`anyone can buy and sell through Uniswap's router at the quoted amount, fee ${fee / 10_000}%`, async () => {
     const { token } = await launch({ fee });
     const out = await quote(token, "buy", parseEther("2"));
     await buy(token, parseEther("2"), out);
@@ -103,28 +120,28 @@ test("anyone can buy and sell through Uniswap's router at the quoted amount, for
     // Without a price impact the only loss is one fee on the way in and one on the way out.
     const want = (1 - fee / 1e6) ** 2;
     assert.ok(Math.abs(kept - want) < 1e-6, `round trip at ${fee}: ${kept} vs ${want}`);
-  }
-});
+  });
+}
 
 test("a trade below the minimum output reverts", async () => {
   const { token } = await launch();
   const out = await quote(token, "buy", parseEther("1"));
-  await assert.rejects(pub.call({ account: trader, to: UNIVERSAL_ROUTER, value: parseEther("1"), data: swapCall(pad, token, "buy", parseEther("1"), out + 1n, deadline()) }));
+  await assert.rejects(pub.call({ account: trader, to: UNIVERSAL_ROUTER, value: parseEther("1"), data: swapCall(pad, quoteToken, token, "buy", parseEther("1"), out + 1n, deadline()) }));
 });
 
 /** Every fee owed must be backed by claims the launchpad holds in the pool manager. */
-async function solvent() {
-  const tokens = ((await read("latest", [0n, 1000n])) as { token: Address }[]).map((t) => t.token);
-  const claims = await pub.readContract({ address: POOL_MANAGER, abi: parseAbi(["function balanceOf(address,uint256) view returns (uint256)"]), functionName: "balanceOf", args: [pad, 0n] });
-  let owed = (await read("treasuryBalance")) as bigint;
-  for (const t of tokens) owed += (await read("claimable", [t])) as bigint;
+async function solvent(currency: Address = zeroAddress) {
+  const all = (await read("latest", [0n, 1000n])) as { token: Address; quote: Address }[];
+  const claims = await pub.readContract({ address: POOL_MANAGER, abi: parseAbi(["function balanceOf(address,uint256) view returns (uint256)"]), functionName: "balanceOf", args: [pad, BigInt(currency)] });
+  let owed = (await read("treasuryBalance", [currency])) as bigint;
+  for (const t of all) if (t.quote.toLowerCase() === currency.toLowerCase()) owed += (await read("claimable", [t.token])) as bigint;
   assert.equal(claims, owed);
 }
 const near = (a: bigint, b: bigint, by = 10n) => assert.ok(a - b <= by && b - a <= by, `${a} vs ${b}`);
 
 test("buy and sell fees are paid only in the native coin, split 80/20", async () => {
   const recipient = "0x00000000000000000000000000000000000Fee01" as Address;
-  const treasuryStart = (await read("treasuryBalance")) as bigint;
+  const treasuryStart = (await read("treasuryBalance", [zeroAddress])) as bigint;
   const { token } = await launch({ fee: 50_000, to: recipient });
   await buy(token, parseEther("10"));
   assert.equal(await read("claimable", [token]), parseEther("0.4"));
@@ -144,10 +161,10 @@ test("buy and sell fees are paid only in the native coin, split 80/20", async ()
   assert.equal(await held(token, recipient), 0n);
   assert.equal(await read("claimable", [token]), 0n);
 
-  const due = (await read("treasuryBalance")) as bigint;
+  const due = (await read("treasuryBalance", [zeroAddress])) as bigint;
   near((due - treasuryStart) * 4n, native);
   const t0 = await pub.getBalance({ address: treasury.address });
-  await pub.waitForTransactionReceipt({ hash: await wallet.writeContract({ account: trader, address: pad, abi: launchpadAbi, functionName: "withdrawTreasury" }) });
+  await pub.waitForTransactionReceipt({ hash: await wallet.writeContract({ account: trader, address: pad, abi: launchpadAbi, functionName: "withdrawTreasury", args: [zeroAddress] }) });
   assert.equal((await pub.getBalance({ address: treasury.address })) - t0, due);
   await solvent();
   // The market still works after fees leave.
@@ -189,6 +206,65 @@ test("exact output trades pay the fee too", async () => {
   await assert.rejects(pub.call({ account: trader, to: UNIVERSAL_ROUTER, data: out("sell", parseEther("4"), want / 2n) }));
 });
 
+for (const q of QUOTES) {
+  test(`${q.symbol} pair: launch, first buy, trade and fees all settle in ${q.symbol}`, async () => {
+    const chain = parseAbi(["function decimals() view returns (uint8)"]);
+    assert.equal(await pub.readContract({ address: q.address, abi: chain, functionName: "decimals" }), q.decimals);
+    const v0 = 1e27 / 1.0001 ** q.startTick / 10 ** q.decimals;
+    const worth: Partial<Record<string, number>> = { WOKB: 30, xETH: 1.637, xBTC: 0.0528, xSOL: 44.2 };
+    assert.ok(Math.abs(v0 / (worth[q.symbol] ?? 2700) - 1) < 0.015, `opening value ${v0}`);
+    const size = BigInt(Math.round(v0 * 0.04 * 1e6)) * 10n ** BigInt(q.decimals) / 1_000_000n;
+    await fund(q, creator.address, size);
+    await fund(q, trader.address, size * 10n);
+    const recipient = `0x${q.address.slice(2, 38)}fee2` as Address;
+
+    // The first buy needs an approval, and takes exactly what was asked.
+    await assert.rejects(launch({ quote: q.address, firstBuy: size }));
+    await pub.waitForTransactionReceipt({ hash: await wallet.writeContract({ account: creator, address: q.address, abi: erc20Abi, functionName: "approve", args: [pad, size] }) });
+    const { token } = await launch({ quote: q.address, firstBuy: size, fee: 50_000, to: recipient });
+    assert.ok(BigInt(token) > BigInt(q.address), "token sorts after its quote");
+    assert.equal(await held(q.address, creator.address), 0n);
+    const first = Number(await held(token, creator.address)) / 1e18;
+    const paid = (Number(size) / 10 ** q.decimals) * 0.95;
+    assert.ok(Math.abs(first / ((1e9 * paid) / (v0 + paid)) - 1) < 1e-4, String(first));
+
+    const start = await held(q.address, trader.address);
+    const out = await quote(token, "buy", size * 2n, q.address);
+    await approve(q.address, size * 2n);
+    await send({ from: trader, to: UNIVERSAL_ROUTER, data: swapCall(pad, q.address, token, "buy", size * 2n, out, deadline()) });
+    assert.equal(await held(token, trader.address), out);
+    assert.equal(start - (await held(q.address, trader.address)), size * 2n);
+
+    const back = await quote(token, "sell", out, q.address);
+    await approve(token, out);
+    await send({ from: trader, to: UNIVERSAL_ROUTER, data: swapCall(pad, q.address, token, "sell", out, back, deadline()) });
+    assert.equal(await held(q.address, trader.address), start - size * 2n + back);
+    assert.ok(Math.abs(Number(back) / Number(size * 2n) - 0.95 ** 2) < 1e-4);
+
+    const due = (await read("claimable", [token])) as bigint;
+    near(due, ((size / 20n + size / 10n + back / 19n) * 4n) / 5n);
+    await solvent(q.address);
+    await pub.waitForTransactionReceipt({ hash: await wallet.writeContract({ account: trader, address: pad, abi: launchpadAbi, functionName: "collect", args: [token] }) });
+    assert.equal(await held(q.address, recipient), due);
+    const cut = (await read("treasuryBalance", [q.address])) as bigint;
+    await pub.waitForTransactionReceipt({ hash: await wallet.writeContract({ account: trader, address: pad, abi: launchpadAbi, functionName: "withdrawTreasury", args: [q.address] }) });
+    assert.equal(await held(q.address, treasury.address), cut);
+    await solvent(q.address);
+    await solvent();
+  });
+}
+
+test("closing a pair stops new launches but not trading", async () => {
+  const { token } = await launch();
+  const set = async (tick: number) => pub.waitForTransactionReceipt({ hash: await wallet.writeContract({ account: treasury, address: pad, abi: launchpadAbi, functionName: "setQuote", args: [zeroAddress, tick] }) });
+  await set(0);
+  await assert.rejects(launch(), /BadQuote/);
+  await buy(token, parseEther("1"));
+  await sell(token, await held(token, trader.address));
+  await set(NATIVE.startTick);
+  await launch();
+});
+
 test("nobody else can open a pool with the launchpad's hook or call it directly", async () => {
   const { token } = await launch();
   const key = "(address,address,uint24,int24,address)";
@@ -202,22 +278,24 @@ test("liquidity never leaves the pool", async () => {
   const { token } = await launch({ fee: 10_000 });
   await buy(token, parseEther("5"));
   const liquidity = async () => {
-    const id = keccak256(encodeAbiParameters([{ type: "bytes32" }, { type: "uint256" }], [poolId(pad, token), 6n]));
+    const id = keccak256(encodeAbiParameters([{ type: "bytes32" }, { type: "uint256" }], [poolId(pad, zeroAddress, token), 6n]));
     return pub.readContract({ address: POOL_MANAGER, abi: parseAbi(["function extsload(bytes32) view returns (bytes32)"]), functionName: "extsload", args: [toHex(BigInt(id) + 3n, { size: 32 })] });
   };
   const start = await liquidity();
-  assert.equal(BigInt(start), await read("launchLiquidity"));
+  assert.ok(BigInt(start) > 0n);
   await pub.waitForTransactionReceipt({ hash: await wallet.writeContract({ account: trader, address: pad, abi: launchpadAbi, functionName: "collect", args: [token] }) });
   assert.equal(await liquidity(), start);
   const { abi } = JSON.parse(readFileSync("contracts/BinkLaunchpad.json", "utf8"));
   const writes = abi.filter((x: { type: string; stateMutability: string }) => x.type === "function" && !["view", "pure"].includes(x.stateMutability)).map((x: { name: string }) => x.name).sort();
-  assert.deepEqual(writes, ["afterSwap", "beforeSwap", "collect", "launch", "setFeeRecipient", "setTreasury", "unlockCallback", "withdrawTreasury"]);
+  assert.deepEqual(writes, ["afterSwap", "beforeSwap", "collect", "launch", "setFeeRecipient", "setQuote", "setTreasury", "unlockCallback", "withdrawTreasury"]);
 });
 
 test("outsiders cannot call protected functions", async () => {
   const { token } = await launch();
   const tryAs = (who: typeof trader, functionName: string, args: unknown[]) => pub.simulateContract({ account: who, address: pad, abi: launchpadAbi, functionName, args } as never);
   await assert.rejects(tryAs(trader, "setFeeRecipient", [token, trader.address]), /NotAllowed/);
+  await assert.rejects(tryAs(creator, "setQuote", [creator.address, 200]), /NotAllowed/);
+  await assert.rejects(tryAs(treasury, "setQuote", [creator.address, 201]), /BadQuote/);
   await assert.rejects(tryAs(creator, "setTreasury", [creator.address]), /NotAllowed/);
   await assert.rejects(tryAs(trader, "collect", [trader.address]), /UnknownToken/);
   await assert.rejects(pub.simulateContract({ account: trader, address: pad, abi: parseAbi(["function unlockCallback(bytes) returns (bytes)", "error NotPoolManager()"]), functionName: "unlockCallback", args: ["0x"] }), /NotPoolManager/);
@@ -231,6 +309,9 @@ test("invalid launches are refused", async () => {
   await assert.rejects(launch({ fee: 0 }), /BadFee/);
   await assert.rejects(launch({ fee: 990_000 }), /BadFee/);
   await assert.rejects(launch({ to: zeroAddress }), /ZeroAddress/);
+  await assert.rejects(launch({ quote: UNIVERSAL_ROUTER }), /BadQuote/);
+  await assert.rejects(launch({ value: 1n, firstBuy: 2n }), /BadValue/);
+  await assert.rejects(launch({ value: 1n, firstBuy: 0n, quote: QUOTES[1].address }), /BadValue/);
   await assert.rejects(launch({ metadata: toHex(new Uint8Array(24_001)) }), /BadMetadata/);
   const same = toHex(777n, { size: 32 });
   await launch({ salt: same });

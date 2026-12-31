@@ -48,7 +48,7 @@ export function Deploy() {
       ) : (
         <section className="panel max-w-xl p-6">
           <label className="block"><span className="eyebrow">Treasury</span><input className="field mt-1.5 font-mono" placeholder={address} value={treasury} disabled={busy} onChange={(e) => setTreasury(e.target.value.trim())} /></label>
-          <p className="mt-1.5 text-xs leading-relaxed text-muted">Receives 20% of all trading fees, in OKB. Leave empty to use your own wallet. Only the treasury itself can hand this over later.</p>
+          <p className="mt-1.5 text-xs leading-relaxed text-muted">Receives 20% of all trading fees, in the currency each token is paired with. Leave empty to use your own wallet. Only the treasury itself can hand this over later.</p>
           <button onClick={go} disabled={busy || !isAddress(to)} className="btn btn-main mt-5 w-full">{busy ? "Working…" : "Deploy contract"}</button>
           <p role="status" className="mt-3 text-sm text-muted">{note}</p>
         </section>

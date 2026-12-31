@@ -5,6 +5,7 @@ import type { Address } from "viem";
 import { LAUNCHPAD } from "@/lib/config";
 import { ago, amount, price, short, usd } from "@/lib/format";
 import type { TokenDetail, TokenPage, Trade } from "@/lib/types";
+import { quoteOf } from "@/lib/quotes";
 import { poolId } from "@/lib/uniswap";
 import { useLive } from "@/lib/useLive";
 import { Chart } from "./Chart";
@@ -35,7 +36,7 @@ export function TokenView({ initial, side, amount: size }: { initial: TokenPage;
             <span className="chip">X Layer</span>
             <span className="chip" suppressHydrationWarning>Launched {ago(t.createdAt)}</span>
             <span className="chip font-mono">by {short(t.creator)}</span>
-            <a href={`https://www.geckoterminal.com/x-layer/pools/${poolId(LAUNCHPAD as Address, t.address)}`} target="_blank" rel="noreferrer" className="chip"><ExternalLink size={12} />GeckoTerminal</a>
+            <a href={`https://www.geckoterminal.com/x-layer/pools/${poolId(LAUNCHPAD as Address, quoteOf(t.quote).address, t.address)}`} target="_blank" rel="noreferrer" className="chip"><ExternalLink size={12} />GeckoTerminal</a>
             {Object.entries(t.socials).map(([k, url]) => <a key={k} href={url} target="_blank" rel="noreferrer nofollow ugc" className="chip"><ExternalLink size={12} />{SOCIAL[k as keyof typeof SOCIAL]}</a>)}
           </div>
         </div>
@@ -48,7 +49,7 @@ export function TokenView({ initial, side, amount: size }: { initial: TokenPage;
         <div className="grid min-w-0 gap-6">
           <TradePanel t={t} startSide={side} startAmount={size} />
           <dl className="panel divide-y divide-line text-sm">
-            {[["Supply", "1.00B"], ["Trading fee", `${t.feePct}%`], ["Paired with", "OKB"], ["Liquidity", "Locked for good"], ["Fees go to", short(t.feeRecipient)], ["Token", short(t.address)]].map(([k, v]) => <div key={k} className="flex justify-between px-5 py-3"><dt className="text-muted">{k}</dt><dd className={v.startsWith("0x") ? "font-mono text-xs" : ""}>{v}</dd></div>)}
+            {[["Supply", "1.00B"], ["Trading fee", `${t.feePct}%`], ["Paired with", t.quote], ["Liquidity", "Locked for good"], ["Fees go to", short(t.feeRecipient)], ["Token", short(t.address)]].map(([k, v]) => <div key={k} className="flex justify-between px-5 py-3"><dt className="text-muted">{k}</dt><dd className={v.startsWith("0x") ? "font-mono text-xs" : ""}>{v}</dd></div>)}
           </dl>
         </div>
       </div>
@@ -62,9 +63,9 @@ function Trades({ t, trades, ready }: { t: TokenDetail; trades: Trade[]; ready: 
       <div className="flex items-center justify-between border-b border-line px-4 py-3"><h2 className="eyebrow font-normal!">Recent trades</h2><span className="font-mono text-[0.68rem] text-muted">{trades.length} shown</span></div>
       <div className="max-h-[28rem] overflow-auto">
         <table className="w-full min-w-[32rem] text-left font-mono text-xs">
-          <thead className="sticky top-0 bg-panel text-muted"><tr>{["Type", "OKB", `$${t.symbol}`, "Trader", "Time"].map((h) => <th key={h} className="px-4 py-2.5 font-normal">{h}</th>)}</tr></thead>
+          <thead className="sticky top-0 bg-panel text-muted"><tr>{["Type", t.quote, `$${t.symbol}`, "Trader", "Time"].map((h) => <th key={h} className="px-4 py-2.5 font-normal">{h}</th>)}</tr></thead>
           <tbody className="divide-y divide-line">
-            {trades.map((x, i) => <tr key={`${x.txHash}-${i}`}><td className="px-4 py-2.5"><span className={`rounded-[3px] px-1.5 py-0.5 text-[0.62rem] font-bold ${x.side === "buy" ? "bg-up/15 text-up" : "bg-down/15 text-down"}`}>{x.side.toUpperCase()}</span></td><td className="px-4">{amount(x.okb)}</td><td className="px-4">{amount(x.tokens)}</td><td className="px-4 text-muted">{short(x.trader)}</td><td className="px-4 text-muted" suppressHydrationWarning>{ago(x.timestamp)}</td></tr>)}
+            {trades.map((x, i) => <tr key={`${x.txHash}-${i}`}><td className="px-4 py-2.5"><span className={`rounded-[3px] px-1.5 py-0.5 text-[0.62rem] font-bold ${x.side === "buy" ? "bg-up/15 text-up" : "bg-down/15 text-down"}`}>{x.side.toUpperCase()}</span></td><td className="px-4">{amount(x.quote)}</td><td className="px-4">{amount(x.tokens)}</td><td className="px-4 text-muted">{short(x.trader)}</td><td className="px-4 text-muted" suppressHydrationWarning>{ago(x.timestamp)}</td></tr>)}
           </tbody>
         </table>
         {!trades.length && <p className="p-6 text-sm text-muted">{ready ? "No trades yet." : "Trade history is not available yet. New pools take a few minutes to be indexed."}</p>}

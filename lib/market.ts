@@ -1,10 +1,11 @@
 import "server-only";
-import { formatEther, parseEther, zeroAddress, type Address } from "viem";
+import { formatUnits, parseUnits, zeroAddress, type Address } from "viem";
 import { LAUNCHPAD } from "./config";
 import { isAddress } from "./format";
 import { launchpadAbi, SUPPLY } from "./launchpad";
 import { memo } from "./memo";
 import { decodeMetadata } from "./metadata";
+import { quoteAt, quoteOf, QUOTES, type QuoteSymbol } from "./quotes";
 import { ChainError, quoteSwap, readContract, RevertError } from "./rpc";
 import type { Fees, Model, Quote, Sort, Token, TokenList, TokenPage, Trade } from "./types";
 import { poolId, priceFromSqrt } from "./uniswap";
@@ -49,17 +50,30 @@ async function chain<T>(work: Promise<T>): Promise<T> {
   }
 }
 
-export async function okbUsd(): Promise<number | null> {
-  const a = maybe((await json("https://api.coingecko.com/api/v3/simple/price?ids=okb&vs_currencies=usd", 60))?.okb?.usd);
-  if (a) return a;
-  const wokb = "0xe538905cf8410324e03a5a23c1c177a474d59b2b";
-  return maybe((await json(`https://api.geckoterminal.com/api/v2/simple/networks/x-layer/token_price/${wokb}`, 60))?.data?.attributes?.token_prices?.[wokb]);
+type Prices = Partial<Record<QuoteSymbol, number>>;
+
+/** Dollar prices of the pair currencies. Wrapped assets follow the coin they wrap. */
+export async function quotePrices(): Promise<Prices> {
+  const out: Prices = {};
+  for (const q of QUOTES) if (q.stable) out[q.symbol] = 1;
+  const coins = await json("https://api.coingecko.com/api/v3/simple/price?ids=okb,ethereum,bitcoin,solana&vs_currencies=usd", 60);
+  const wrapped = [["WOKB", "okb"], ["xETH", "ethereum"], ["xBTC", "bitcoin"], ["xSOL", "solana"]] as const;
+  const missing = wrapped.some(([, id]) => !maybe(coins?.[id]?.usd));
+  const backup = missing ? (await json(`https://api.geckoterminal.com/api/v2/simple/networks/x-layer/token_price/${wrapped.map(([s]) => quoteOf(s).address).join(",")}`, 60))?.data?.attributes?.token_prices : null;
+  for (const [symbol, id] of wrapped) {
+    const usd = maybe(coins?.[id]?.usd) || maybe(backup?.[quoteOf(symbol).address]);
+    if (usd) out[symbol] = usd;
+  }
+  if (out.WOKB) out.OKB = out.WOKB;
+  return out;
 }
 
-type View = { token: Address; creator: Address; feeRecipient: Address; createdAt: bigint; fee: number; sqrtPriceX96: bigint; name: string; symbol: string };
+type View = { token: Address; creator: Address; feeRecipient: Address; createdAt: bigint; fee: number; sqrtPriceX96: bigint; quote: Address; name: string; symbol: string };
 
-function toToken(v: View, usd: number | null): Token {
-  const price = priceFromSqrt(v.sqrtPriceX96);
+function toToken(v: View, prices: Prices): Token {
+  const quote = quoteAt(v.quote)!;
+  const usd = prices[quote.symbol] ?? null;
+  const price = priceFromSqrt(v.sqrtPriceX96) * 10 ** (18 - quote.decimals);
   return {
     address: v.token,
     name: v.name,
@@ -69,10 +83,11 @@ function toToken(v: View, usd: number | null): Token {
     feeRecipient: v.feeRecipient,
     createdAt: Number(v.createdAt),
     feePct: v.fee / 10_000,
+    quote: quote.symbol,
+    quoteUsd: usd,
     price,
     priceUsd: usd && price * usd,
     marketCapUsd: usd && price * SUPPLY * usd,
-    marketCapOkb: price * SUPPLY,
   };
 }
 
@@ -83,9 +98,9 @@ async function loadLaunches(): Promise<TokenList> {
   if (!LAUNCHPAD) return { total: 0, tokens: [] };
   const total = Number(await chain(readContract(LAUNCHPAD, launchpadAbi, "count", [])));
   const chunks = Array.from({ length: Math.ceil(Math.min(total, WINDOW) / CHUNK) }, (_, i) => i * CHUNK);
-  const [usd, ...pages] = await Promise.all([okbUsd(), ...chunks.map((skip) => chain(readContract(LAUNCHPAD as Address, launchpadAbi, "latest", [BigInt(skip), BigInt(CHUNK)])))]);
+  const [usd, ...pages] = await Promise.all([quotePrices(), ...chunks.map((skip) => chain(readContract(LAUNCHPAD as Address, launchpadAbi, "latest", [BigInt(skip), BigInt(CHUNK)])))]);
   const seen = new Map<string, Token>();
-  for (const v of pages.flat()) seen.set(v.token, toToken(v as View, usd));
+  for (const v of pages.flat() as View[]) if (quoteAt(v.quote)) seen.set(v.token, toToken(v, usd));
   return { total, tokens: [...seen.values()] };
 }
 
@@ -93,7 +108,7 @@ export async function listTokens(sort: Sort, limit = 50, offset = 0, q = ""): Pr
   const { total, tokens } = await launches();
   const needle = q.toLowerCase().replace(/^\$/, "");
   let list = needle ? tokens.filter((t) => [t.name, t.symbol, t.address].some((v) => v.toLowerCase().includes(needle))) : tokens;
-  if (sort === "mcap") list = [...list].sort((a, b) => b.price - a.price);
+  if (sort === "mcap") list = [...list].sort((a, b) => (b.marketCapUsd ?? 0) - (a.marketCapUsd ?? 0) || b.price - a.price);
   return { total: sort === "latest" && !needle ? Math.min(total, WINDOW) : list.length, tokens: list.slice(offset, offset + limit) };
 }
 
@@ -113,13 +128,15 @@ async function findLaunch(id: string): Promise<View> {
     if (!hit) throw new MarketError("Token not found.", 404);
     address = hit.address;
   }
-  return memo(`get:${address.toLowerCase()}`, 3, async () => (await chain(readContract(LAUNCHPAD as Address, launchpadAbi, "get", [address as Address]))) as View);
+  const view = await memo(`get:${address.toLowerCase()}`, 3, async () => (await chain(readContract(LAUNCHPAD as Address, launchpadAbi, "get", [address as Address]))) as View);
+  if (!quoteAt(view.quote)) throw new MarketError("That token uses a pair this site does not support yet.", 404);
+  return view;
 }
 
 export async function getToken(id: string): Promise<TokenPage> {
   const v = await findLaunch(id);
-  const pool = poolId(LAUNCHPAD as Address, v.token);
-  const [usd, meta, info, history] = await Promise.all([okbUsd(), metadata(v.token), json(`${GECKO}/pools/${pool}`, 60), json(`${GECKO}/pools/${pool}/trades`, 30)]);
+  const pool = poolId(LAUNCHPAD as Address, v.quote, v.token);
+  const [usd, meta, info, history] = await Promise.all([quotePrices(), metadata(v.token), json(`${GECKO}/pools/${pool}`, 60), json(`${GECKO}/pools/${pool}/trades`, 30)]);
   const stats = info?.data?.attributes;
   const trades: Trade[] = (history?.data ?? []).map((row: Raw) => {
     const x = row.attributes ?? {};
@@ -127,14 +144,14 @@ export async function getToken(id: string): Promise<TokenPage> {
     return {
       side: sell ? "sell" : "buy",
       trader: str(x.tx_from_address),
-      okb: num(sell ? x.to_token_amount : x.from_token_amount),
+      quote: num(sell ? x.to_token_amount : x.from_token_amount),
       tokens: num(sell ? x.from_token_amount : x.to_token_amount),
       timestamp: Date.parse(str(x.block_timestamp)) / 1000 || 0,
       txHash: str(x.tx_hash),
     };
   });
   return {
-    token: { ...toToken(v, usd), description: meta.description, socials: meta.socials, okbUsd: usd, volume24hUsd: maybe(stats?.volume_usd?.h24), change24h: maybe(stats?.price_change_percentage?.h24) },
+    token: { ...toToken(v, usd), description: meta.description, socials: meta.socials, volume24hUsd: maybe(stats?.volume_usd?.h24), change24h: maybe(stats?.price_change_percentage?.h24) },
     trades,
     tradesReady: Boolean(history),
   };
@@ -142,29 +159,33 @@ export async function getToken(id: string): Promise<TokenPage> {
 
 export async function getQuote(token: string, side: "buy" | "sell", amount: string): Promise<Quote> {
   const v = await findLaunch(token);
-  const amountIn = parseEther(amount);
-  const out = await chain(quoteSwap(v.token, side, amountIn));
-  return { side, amountIn: formatEther(amountIn), amountOut: formatEther(out), feePct: v.fee / 10_000 };
+  const quote = quoteAt(v.quote)!.decimals;
+  const [from, to] = side === "buy" ? [quote, 18] : [18, quote];
+  const amountIn = parseUnits(amount, from);
+  if (!amountIn) throw new MarketError("That amount is too small.", 400);
+  const out = await chain(quoteSwap(v.quote, v.token, side, amountIn));
+  return { side, amountIn: formatUnits(amountIn, from), amountOut: formatUnits(out, to), feePct: v.fee / 10_000 };
 }
 
 export async function getStats() {
-  const [list, usd] = await Promise.all([launches(), okbUsd()]);
+  const [list, usd] = await Promise.all([launches(), quotePrices()]);
   const day = Date.now() / 1000 - 86_400;
-  return { total: list.total, today: list.tokens.filter((t) => t.createdAt > day).length, okbUsd: usd };
+  return { total: list.total, today: list.tokens.filter((t) => t.createdAt > day).length, okbUsd: usd.OKB ?? null };
 }
 
 export async function getFees(wallet: string): Promise<Fees> {
   if (!isAddress(wallet) || wallet === zeroAddress) throw new MarketError("That is not a wallet address.", 400);
-  const [{ tokens }, usd] = await Promise.all([launches(), okbUsd()]);
+  const { tokens } = await launches();
   const mine = tokens.filter((t) => t.feeRecipient.toLowerCase() === wallet.toLowerCase());
   const rows = await Promise.all(
     mine.map(async (t) => {
-      const okb = await memo(`claim:${t.address}`, 5, () => chain(readContract(LAUNCHPAD as Address, launchpadAbi, "claimable", [t.address])));
-      return { ...t, claimOkb: Number(formatEther(okb)) };
+      const due = await memo(`claim:${t.address}`, 5, () => chain(readContract(LAUNCHPAD as Address, launchpadAbi, "claimable", [t.address])));
+      return { ...t, claim: Number(formatUnits(due, quoteOf(t.quote).decimals)) };
     }),
   );
-  const totalOkb = rows.reduce((n, r) => n + r.claimOkb, 0);
-  return { totalOkb, totalUsd: usd && totalOkb * usd, tokens: rows.sort((a, b) => b.claimOkb - a.claimOkb) };
+  const value = (r: (typeof rows)[number]) => r.claim * (r.quoteUsd ?? 0);
+  const priced = rows.every((r) => r.quoteUsd !== null || !r.claim);
+  return { totalUsd: priced ? rows.reduce((n, r) => n + value(r), 0) : null, tokens: rows.sort((a, b) => value(b) - value(a)) };
 }
 
 export async function getModels(): Promise<Model[]> {

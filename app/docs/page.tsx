@@ -11,7 +11,7 @@ const Code = ({ children }: { children: string }) => <pre className="panel my-5 
 
 const SECTIONS: { group: string; id: string; title: string; body: React.ReactNode }[] = [
   { group: "Getting started", id: "intro", title: "Introduction", body: <>
-    <p>Bink is a chat first token launchpad on {CHAIN.name}. Every token opens in its own Uniswap v4 pool, paired with {CHAIN.gas}.</p>
+    <p>Bink is a chat first token launchpad on {CHAIN.name}. Every token opens in its own Uniswap v4 pool, paired with USDG, USDC, USDe, USDT, WOKB, xETH, xBTC or xSOL.</p>
     <Table head={["Page", "What it does today"]} rows={[
       [<Link key="1" href="/chat" className="link">Chat</Link>, "Lists tokens, looks one up, prepares buys, sales and launches."],
       [<Link key="2" href="/launches" className="link">Discover</Link>, "Browse and search tokens launched on Bink."],
@@ -28,8 +28,8 @@ const SECTIONS: { group: string; id: string; title: string; body: React.ReactNod
     <Table head={["Request", "Example"]} rows={[["Lists", "“Show the newest tokens”"], ["Research", "“How is $BLOB doing?”"], ["Trades", "“Buy $20 of $BLOB”, “Sell my $BLOB”"], ["Launch prep", "“Launch Binkpad, ticker BINK”"], ["Fees", "“How much can I claim in fees?”"]]} />
     <p>Tickers are not unique. Compare the contract address before you act on any answer.</p></> },
   { group: "Using Bink", id: "tokens", title: "Tokens and pools", body: <>
-    <p>The full supply of one billion tokens goes into a Uniswap v4 pool at launch, at an opening value of about 30 OKB. There is no bonding curve and nothing to graduate from: the token trades on Uniswap from its first second, and neither the pool nor the address ever changes. GeckoTerminal usually lists a new pool within a few minutes.</p>
-    <p>Every trade pays a fee between 1% and 10%, fixed at launch. The creator gets 80% and Bink 20%. Buys and sells both pay it in OKB, so nobody is ever paid in the token. Quotes already include it.</p>
+    <p>The full supply of one billion tokens goes into a Uniswap v4 pool at launch, at an opening value of about 30 WOKB. Other pairs open at a fixed amount that was worth about the same, $2,700, when the launchpad was set up. There is no bonding curve and nothing to graduate from: the token trades on Uniswap from its first second, and neither the pool nor the address ever changes. GeckoTerminal usually lists a new pool within a few minutes.</p>
+    <p>Every trade pays a fee between 1% and 10%, fixed at launch. The creator gets 80% and Bink 20%. Buys and sells both pay it in the currency the token is paired with, so nobody is ever paid in the token. Quotes already include it.</p>
     <p>The launchpad is the Uniswap v4 hook of every pool. It charges the fee on each swap and does nothing else: it cannot block a trade or change the rate.</p></> },
   { group: "Using Bink", id: "club", title: "Club", body: <p>Club will be open to wallets holding at least 1,000,000 $BINK. The token has not launched. See the <Link href="/club" className="link">Club page</Link> for its status.</p> },
   { group: "Developers", id: "api", title: "Market API", body: <>

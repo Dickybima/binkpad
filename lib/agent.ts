@@ -1,6 +1,7 @@
 import "server-only";
-import { amount as fmt, ago, isAddress, price, usd } from "./format";
-import { getFees, getQuote, getToken, listTokens, MarketError, okbUsd } from "./market";
+import { amount as fmt, plain, ago, isAddress, price, usd } from "./format";
+import { quoteOf } from "./quotes";
+import { getFees, getQuote, getToken, listTokens, MarketError, quotePrices } from "./market";
 import { parseIntent } from "./intent";
 import type { AgentReply, Token } from "./types";
 
@@ -37,16 +38,17 @@ export async function answer(prompt: string, wallet: string): Promise<AgentReply
       case "quote": {
         if (!intent.target) return { text: "Which token? Give me a ticker like $BLOB or a contract address." };
         const t = await resolve(intent.target);
-        let okb = intent.amount;
-        if (intent.unit === "USD") {
-          const rate = await okbUsd();
-          if (!rate) return { text: "I could not price OKB just now. Try an amount in OKB instead." };
-          okb = intent.amount / rate;
+        // Requests come in OKB or dollars; the pool may be paired with something else.
+        let pay = intent.amount;
+        if (intent.unit !== t.quote) {
+          const from = intent.unit === "USD" ? 1 : (await quotePrices()).OKB;
+          if (!from || !t.quoteUsd) return { text: `I could not price that just now. Try an amount in ${t.quote} on its page instead.`, tokens: [t] };
+          pay = (intent.amount * from) / t.quoteUsd;
         }
-        const size = String(Number(okb.toFixed(8)));
-        const q = await getQuote(t.address, "buy", okb.toFixed(8));
+        const size = plain(pay, quoteOf(t.quote).decimals);
+        const q = await getQuote(t.address, "buy", size);
         return {
-          text: `${fmt(Number(q.amountIn))} OKB gets you about ${fmt(Number(q.amountOut))} $${t.symbol} after the ${q.feePct}% trading fee. Nothing is bought until you confirm it in your wallet.`,
+          text: `${fmt(Number(q.amountIn))} ${t.quote} gets you about ${fmt(Number(q.amountOut))} $${t.symbol} after the ${q.feePct}% trading fee. Nothing is bought until you confirm it in your wallet.`,
           tokens: [t],
           link: { href: `/token/${t.address}?side=buy&amount=${size}`, label: "Review this buy" },
         };
@@ -64,7 +66,7 @@ export async function answer(prompt: string, wallet: string): Promise<AgentReply
         if (!isAddress(wallet)) return { text: "Sign in with your wallet and I can look up your creator fees." };
         const f = await getFees(wallet);
         return {
-          text: f.tokens.length ? `You can claim ${fmt(f.totalOkb)} OKB (${usd(f.totalUsd)}) across ${f.tokens.length} token${f.tokens.length === 1 ? "" : "s"}.` : "No tokens pay creator fees to this wallet.",
+          text: f.tokens.length ? `You can claim ${f.totalUsd === null ? "fees" : usd(f.totalUsd)} across ${f.tokens.length} token${f.tokens.length === 1 ? "" : "s"}.` : "No tokens pay creator fees to this wallet.",
           link: { href: "/fees", label: "Open creator fees" },
         };
       }
@@ -73,7 +75,7 @@ export async function answer(prompt: string, wallet: string): Promise<AgentReply
       case "sell": {
         if (!intent.target) return { text: "Which token do you want to sell? Give me its ticker or contract address." };
         const t = await resolve(intent.target);
-        return { text: `Choose how much $${t.symbol} to sell on its page. You will see the exact OKB you get before anything is sent.`, tokens: [t], link: { href: `/token/${t.address}?side=sell`, label: `Sell $${t.symbol}` } };
+        return { text: `Choose how much $${t.symbol} to sell on its page. You will see the exact ${t.quote} you get before anything is sent.`, tokens: [t], link: { href: `/token/${t.address}?side=sell`, label: `Sell $${t.symbol}` } };
       }
       default:
         return { text: "I can list new or big tokens, look up a ticker or address, prepare a buy in OKB or dollars, prepare a sale, start a launch form, and check creator fees. Try “How is $BLOB doing?”" };

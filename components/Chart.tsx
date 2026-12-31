@@ -19,9 +19,9 @@ export function Chart({ token, trades }: { token: TokenDetail; trades: Trade[] }
   }, []);
   const [step, setStep] = useState(300);
   const [wantUsd, setInUsd] = useState(true);
-  const inUsd = wantUsd && token.okbUsd !== null;
+  const inUsd = wantUsd && token.quoteUsd !== null;
   const [hover, setHover] = useState<number | null>(null);
-  const data = useMemo(() => candles(trades, step, inUsd && token.okbUsd ? token.okbUsd : 1).slice(-90), [trades, step, inUsd, token.okbUsd]);
+  const data = useMemo(() => candles(trades, step, inUsd && token.quoteUsd ? token.quoteUsd : 1).slice(-90), [trades, step, inUsd, token.quoteUsd]);
 
   const max = Math.max(...data.map((c) => c.h)), min = Math.min(...data.map((c) => c.l));
   const pad = (max - min) * 0.08 || max * 0.02 || 1;
@@ -37,7 +37,7 @@ export function Chart({ token, trades }: { token: TokenDetail; trades: Trade[] }
     <section className="panel p-4"><div ref={box}>
       <div className="flex items-center justify-between">
         <h2 className="eyebrow font-normal!">Price chart</h2>
-        <button className="chip font-mono" onClick={() => setInUsd(!inUsd)} aria-label={`Show price in ${inUsd ? "OKB" : "USD"}`}>{inUsd ? "USD" : "OKB"} ⇄</button>
+        <button className="chip font-mono" onClick={() => setInUsd(!inUsd)} aria-label={`Show price in ${inUsd ? token.quote : "USD"}`}>{inUsd ? "USD" : token.quote} ⇄</button>
       </div>
       <div role="group" aria-label="Candle length" className="mt-2 flex gap-1">
         {STEPS.map(([name, s]) => <button key={name} aria-pressed={s === step} onClick={() => { setStep(s); setHover(null); }} className={`rounded-[3px] px-2.5 py-1 text-xs ${s === step ? "bg-panel2" : "text-muted hover:text-fg"}`}>{name}</button>)}

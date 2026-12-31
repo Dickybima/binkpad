@@ -35,7 +35,7 @@ export function parseIntent(input: string): Intent {
     return { kind: "launch", name, symbol: symbol.toUpperCase().slice(0, 10) };
   }
 
-  const buy = text.match(/\b(?:buy|quote|for)\s+(\$)?(\d+(?:\.\d+)?)\s*(okb|usd|dollars?)?/i);
+  const buy = text.match(/\b(?:buy|quote|for)\s+(\$)?(\d+(?:\.\d+)?)\s*(okb|usd[tcge]?|dollars?)?/i);
   if (buy && /\b(buy|quote|how many)\b/i.test(text)) {
     const amount = Number(buy[2]);
     const unit = buy[1] || /usd|dollar/i.test(buy[3] ?? "") ? "USD" : "OKB";

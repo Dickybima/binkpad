@@ -1,8 +1,9 @@
-import { encodeFunctionData, maxUint160, parseEther, toHex, type Address, type Hex } from "viem";
+import { encodeFunctionData, formatEther, maxUint128, parseUnits, toHex, type Address, type Hex } from "viem";
 import { LAUNCHPAD } from "./config";
 import { launchpadAbi } from "./launchpad";
+import { isNative, quoteOf, type QuoteToken } from "./quotes";
 import { ChainError, quoteSwap, readContract } from "./rpc";
-import { erc20Abi, PERMIT2, permit2Abi, swapCall, UNIVERSAL_ROUTER, type Side } from "./uniswap";
+import { erc20Abi, PERMIT2, permit2Abi, swapCall, wokbAbi, UNIVERSAL_ROUTER, type Side } from "./uniswap";
 
 export type Tx = { to: Address; data: Hex; value?: bigint };
 export type Receipt = { hash: Hex; logs: { address: string; topics: Hex[]; data: Hex }[] };
@@ -11,43 +12,71 @@ type Say = (text: string) => void;
 
 const minutes = (n: number) => Math.floor(Date.now() / 1000) + n * 60;
 
-/** Quotes, approves when selling, then swaps. Each step waits for the one before it. */
-export async function swap(p: { token: Address; symbol: string; side: Side; amount: string; slippagePct: number; wallet: string; send: Send; say: Say }): Promise<{ receipt: Receipt; expected: bigint }> {
-  const { token, side, send, say } = p;
+/** Lets Permit2, and through it Uniswap's router, take exactly `amount` of an ERC-20. */
+async function approveRouter(token: Address, owner: Address, amount: bigint, send: Send, say: Say) {
+  if ((await readContract(token, erc20Abi, "allowance", [owner, PERMIT2])) < amount) {
+    say("Step 1 of 3: allow this amount in your wallet");
+    await send({ to: token, data: encodeFunctionData({ abi: erc20Abi, functionName: "approve", args: [PERMIT2, amount] }) });
+  }
+  const [allowed, expires] = await readContract(PERMIT2, permit2Abi, "allowance", [owner, token, UNIVERSAL_ROUTER]);
+  if (allowed < amount || expires < minutes(2)) {
+    say("Step 2 of 3: let Uniswap use it for 30 minutes");
+    await send({ to: PERMIT2, data: encodeFunctionData({ abi: permit2Abi, functionName: "approve", args: [token, UNIVERSAL_ROUTER, amount, minutes(30)] }) });
+  }
+}
+
+/** Checks an ERC-20 payment is covered. A WOKB shortfall is wrapped from the wallet's own OKB. */
+async function requireBalance(token: Address, owner: Address, amount: bigint, name: string, send: Send, say: Say) {
+  const short = amount - (await readContract(token, erc20Abi, "balanceOf", [owner]));
+  if (short <= 0n) return;
+  if (token !== quoteOf("WOKB").address) throw new ChainError(`Not enough ${name} in this wallet.`);
+  say(`First, wrap ${formatEther(short)} OKB into WOKB`);
+  await send({ to: token, data: encodeFunctionData({ abi: wokbAbi, functionName: "deposit" }), value: short });
+}
+
+/** Approves what an ERC-20 payment needs, quotes, then swaps. Each step waits for the one before it. */
+export async function swap(p: { token: Address; symbol: string; quote: QuoteToken; side: Side; amount: string; slippagePct: number; wallet: string; send: Send; say: Say }): Promise<{ receipt: Receipt; expected: bigint }> {
+  const { token, quote, side, send, say } = p;
   const owner = p.wallet as Address;
   if (!LAUNCHPAD) throw new ChainError("The launchpad is not live yet.");
-  const amount = parseEther(p.amount);
+  const buy = side === "buy";
+  const amount = parseUnits(p.amount, buy ? quote.decimals : 18);
+  if (!amount) throw new ChainError("That amount is too small.");
+  if (amount > maxUint128) throw new ChainError("That amount is too large.");
 
-  if (side === "sell") {
-    if (amount > maxUint160) throw new ChainError("That amount is too large.");
-    if ((await readContract(token, erc20Abi, "balanceOf", [owner])) < amount) throw new ChainError(`You do not hold that much $${p.symbol}.`);
-    // Approvals cover this sale only, and the router's one expires on its own.
-    if ((await readContract(token, erc20Abi, "allowance", [owner, PERMIT2])) < amount) {
-      say("Step 1 of 3: allow this amount in your wallet");
-      await send({ to: token, data: encodeFunctionData({ abi: erc20Abi, functionName: "approve", args: [PERMIT2, amount] }) });
-    }
-    const [allowed, expires] = await readContract(PERMIT2, permit2Abi, "allowance", [owner, token, UNIVERSAL_ROUTER]);
-    if (allowed < amount || expires < minutes(2)) {
-      say("Step 2 of 3: let Uniswap use it for 30 minutes");
-      await send({ to: PERMIT2, data: encodeFunctionData({ abi: permit2Abi, functionName: "approve", args: [token, UNIVERSAL_ROUTER, amount, minutes(30)] }) });
-    }
+  const native = buy && isNative(quote);
+  if (!native) {
+    const pay = buy ? quote.address : token;
+    await requireBalance(pay, owner, amount, buy ? quote.symbol : `$${p.symbol}`, send, say);
+    await approveRouter(pay, owner, amount, send, say);
   }
 
   say("Getting the latest price…");
-  const expected = await quoteSwap(token, side, amount);
+  const expected = await quoteSwap(quote.address, token, side, amount);
   const minOut = (expected * BigInt(Math.round((100 - p.slippagePct) * 100))) / 10_000n;
   say(`Confirm the ${side} in your wallet`);
-  const receipt = await send({ to: UNIVERSAL_ROUTER, data: swapCall(LAUNCHPAD, token, side, amount, minOut, BigInt(minutes(10))), value: side === "buy" ? amount : undefined });
+  const receipt = await send({ to: UNIVERSAL_ROUTER, data: swapCall(LAUNCHPAD, quote.address, token, side, amount, minOut, BigInt(minutes(10))), value: native ? amount : undefined });
   return { receipt, expected };
 }
 
-export async function launchToken(p: { name: string; symbol: string; metadata: Hex; feeRecipient: Address; feePct: number; firstBuy: string; send: Send }): Promise<Address> {
+export async function launchToken(p: { name: string; symbol: string; metadata: Hex; feeRecipient: Address; feePct: number; quote: QuoteToken; firstBuy: string; wallet: string; send: Send; say: Say }): Promise<Address> {
   if (!LAUNCHPAD) throw new ChainError("The launchpad is not live yet.");
+  const owner = p.wallet as Address;
+  const firstBuy = p.firstBuy ? parseUnits(p.firstBuy, p.quote.decimals) : 0n;
+  const native = isNative(p.quote);
+  if (firstBuy && !native) {
+    await requireBalance(p.quote.address, owner, firstBuy, p.quote.symbol, p.send, p.say);
+    if ((await readContract(p.quote.address, erc20Abi, "allowance", [owner, LAUNCHPAD])) < firstBuy) {
+      p.say(`Allow ${p.firstBuy} ${p.quote.symbol} for the first buy`);
+      await p.send({ to: p.quote.address, data: encodeFunctionData({ abi: erc20Abi, functionName: "approve", args: [LAUNCHPAD, firstBuy] }) });
+    }
+  }
+  p.say("Confirm the launch in your wallet");
   const salt = toHex(crypto.getRandomValues(new Uint8Array(32)));
   const receipt = await p.send({
     to: LAUNCHPAD,
-    data: encodeFunctionData({ abi: launchpadAbi, functionName: "launch", args: [p.name, p.symbol, p.metadata, p.feeRecipient, p.feePct * 10_000, salt] }),
-    value: p.firstBuy ? parseEther(p.firstBuy) : undefined,
+    data: encodeFunctionData({ abi: launchpadAbi, functionName: "launch", args: [p.name, p.symbol, p.metadata, p.feeRecipient, p.feePct * 10_000, p.quote.address, firstBuy, salt] }),
+    value: native ? firstBuy : undefined,
   });
   // Launched(token indexed, creator indexed, ...) is the only launchpad event with three topics in this call.
   const log = receipt.logs.find((l) => l.address.toLowerCase() === LAUNCHPAD.toLowerCase() && l.topics.length === 3);

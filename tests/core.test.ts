@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { candles } from "../lib/candles.ts";
-import { price, safeUrl, units, usd } from "../lib/format.ts";
+import { amount, plain, price, safeUrl, units, usd } from "../lib/format.ts";
 import { decodeBalances, encodeBalances } from "../lib/multicall.ts";
 import { decodeImage, decodeMetadata, encodeMetadata } from "../lib/metadata.ts";
 import { memo } from "../lib/memo.ts";
@@ -51,7 +51,7 @@ test("agent handles dollar buys, implicit tickers and nonsense", () => {
 });
 
 test("candles open at the previous close and split by step", () => {
-  const trade = (timestamp: number, okb: number) => ({ side: "buy" as const, trader: "", txHash: "", tokens: 1, okb, timestamp });
+  const trade = (timestamp: number, quote: number) => ({ side: "buy" as const, trader: "", txHash: "", tokens: 1, quote, timestamp });
   assert.deepEqual(candles([trade(70, 4), trade(10, 2), trade(5, 1)], 60, 10), [
     { t: 0, o: 10, h: 20, l: 10, c: 20 },
     { t: 60, o: 20, h: 40, l: 20, c: 40 },
@@ -93,4 +93,14 @@ test("memo shares results, expires them, and does not keep failures", async () =
   assert.equal(await memo("a", 0.05, next), 2);
   await assert.rejects(memo("b", 9, async () => { throw new Error("x"); }));
   assert.equal(await memo("b", 9, next), 3);
+});
+
+test("tiny amounts never turn into scientific notation", () => {
+  assert.equal(amount(0.00000019), "0.00000019");
+  assert.equal(amount(0.5), "0.5");
+  assert.equal(amount(120), "120");
+  assert.equal(amount(0), "0");
+  assert.equal(plain(5 / 51178, 8), "0.0000977");
+  assert.equal(plain(100, 6), "100");
+  assert.equal(plain(0.0000001, 18), "0.0000001");
 });

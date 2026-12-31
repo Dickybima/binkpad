@@ -52,9 +52,9 @@ export async function readContract<const A extends Abi, F extends ContractFuncti
 }
 
 /** Exact output of a swap right now, asked from Uniswap's router itself. */
-export async function quoteSwap(token: Address, side: Side, amountIn: bigint): Promise<bigint> {
+export async function quoteSwap(quote: Address, token: Address, side: Side, amountIn: bigint): Promise<bigint> {
   if (!LAUNCHPAD) throw new ChainError("The launchpad is not live yet.");
-  const res = await ethCall({ to: UNIVERSAL_ROUTER, data: quoteCall(LAUNCHPAD, token, side, amountIn), from: "0x000000000000000000000000000000000000bEEF" });
+  const res = await ethCall({ to: UNIVERSAL_ROUTER, data: quoteCall(LAUNCHPAD, quote, token, side, amountIn), from: "0x000000000000000000000000000000000000bEEF" });
   const out = res.ok ? null : readQuote(res.revert);
   if (!out) throw new ChainError("No quote is available for this size.");
   return out;

@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
 import { useMemo, useState } from "react";
-import { ago, amount, price, short, usd } from "@/lib/format";
+import { ago, price, short, usd } from "@/lib/format";
 import type { Token } from "@/lib/types";
 import { Avatar, Page, PageHead, Problem, Tabs } from "./ui";
 
@@ -10,7 +10,7 @@ export function Leaderboard({ tokens }: { tokens: Token[] | null }) {
   const creators = useMemo(() => {
     const by = new Map<string, Token[]>();
     for (const t of tokens ?? []) by.set(t.creator, [...(by.get(t.creator) ?? []), t]);
-    return [...by].map(([address, list]) => ({ address, list, total: list.reduce((n, t) => n + t.marketCapOkb, 0) })).sort((a, b) => b.total - a.total).slice(0, 50);
+    return [...by].map(([address, list]) => ({ address, list, total: list.reduce((n, t) => n + (t.marketCapUsd ?? 0), 0) })).sort((a, b) => b.total - a.total).slice(0, 50);
   }, [tokens]);
   const th = "px-4 py-3 text-left font-semibold";
   const td = "px-4 py-2.5";
@@ -40,7 +40,7 @@ export function Leaderboard({ tokens }: { tokens: Token[] | null }) {
                 <tr key={c.address} className="hover:bg-panel2">
                   <td className={`${td} text-muted`}>{i + 1}</td>
                   <td className={`${td} font-mono text-xs`} title={c.address}>{short(c.address)}</td>
-                  <td className={`${td} font-semibold`}>{`${amount(c.total)} OKB`}</td>
+                  <td className={`${td} font-semibold`}>{c.total ? usd(c.total) : "n/a"}</td>
                   <td className={td}>{c.list.length}</td>
                   <td className={td}><Link href={`/token/${c.list[0].address}`} className="flex items-center gap-2.5"><Avatar symbol={c.list[0].symbol} image={c.list[0].image} size={26} /><b>${c.list[0].symbol}</b></Link></td>
                 </tr>

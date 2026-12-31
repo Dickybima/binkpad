@@ -21,7 +21,15 @@ export function amount(n: number): string {
   if (n >= 1e9) return `${(n / 1e9).toFixed(2)}B`;
   if (n >= 1e6) return `${(n / 1e6).toFixed(2)}M`;
   if (n >= 1e3) return `${(n / 1e3).toFixed(2)}K`;
-  return String(Number(n.toPrecision(6)));
+  if (n === 0) return "0";
+  // Six significant digits, never in scientific notation: 0.00000019 BTC must stay readable.
+  const places = Math.min(18, Math.max(0, 5 - Math.floor(Math.log10(Math.abs(n)))));
+  return n.toFixed(places).replace(/(\.\d*?)0+$/, "$1").replace(/\.$/, "");
+}
+
+/** A number as plain decimal text that fits a currency's decimals, for amounts sent to the chain. */
+export function plain(n: number, decimals: number): string {
+  return n.toFixed(Math.min(decimals, 9)).replace(/(\.\d*?)0+$/, "$1").replace(/\.$/, "");
 }
 
 export const count = (n: number) => n.toLocaleString("en-US");

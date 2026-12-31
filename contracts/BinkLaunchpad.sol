@@ -19,13 +19,13 @@ import {StateLibrary} from "@uniswap/v4-core/src/libraries/StateLibrary.sol";
 import {BinkToken} from "./BinkToken.sol";
 
 /// @title Bink launchpad
-/// @notice Each launch creates a token and puts its whole supply into a new Uniswap v4 pool paired
-/// with the native coin. This contract owns the liquidity position and has no code path that removes
-/// liquidity, so it stays locked forever. There is no admin control over launched tokens or their pools.
+/// @notice Each launch creates a token and puts its whole supply into a new Uniswap v4 pool, paired
+/// with a quote currency the creator picks from a short list (the zero address is the native coin).
+/// This contract owns the liquidity position and has no code path that removes liquidity, so it stays locked forever. There is no admin control over launched tokens or their pools.
 ///
-/// The contract is also the hook of every pool it opens. It charges the trading fee in the native
-/// coin on buys and sells alike, so nobody is ever paid in the launched token. Fees are held as
-/// native claims inside the pool manager until they are paid out.
+/// The contract is also the hook of every pool it opens. It charges the trading fee in the
+/// quote currency on buys and sells alike, so nobody is ever paid in the launched token. Fees are
+/// held as claims inside the pool manager until they are paid out.
 contract BinkLaunchpad is IUnlockCallback {
     using PoolIdLibrary for PoolKey;
     using StateLibrary for IPoolManager;
@@ -39,6 +39,12 @@ contract BinkLaunchpad is IUnlockCallback {
         address creator;
         address feeRecipient;
         address metadata;
+        address quote;
+    }
+
+    struct Quote {
+        address currency;
+        int24 startTick;
     }
 
     struct LaunchView {
@@ -48,24 +54,23 @@ contract BinkLaunchpad is IUnlockCallback {
         uint256 createdAt;
         uint24 fee;
         uint160 sqrtPriceX96;
+        address quote;
         string name;
         string symbol;
     }
 
     int24 public constant TICK_SPACING = 200;
-    /// @notice Opening price: about 33.2 million tokens per native coin, a fully diluted value near 30 coins.
-    int24 public constant START_TICK = 173_200;
     int24 private constant MIN_TICK = -887_200;
     uint256 public constant TREASURY_SHARE_BPS = 2_000;
     uint256 public constant MAX_METADATA = 24_000;
 
     IPoolManager public immutable poolManager;
-    /// @dev Liquidity of every launch position. The same supply and range always give the same number.
-    uint128 public immutable launchLiquidity;
 
     address public treasury;
-    uint256 public treasuryBalance;
-    /// @notice What `collect` would pay a token's fee recipient right now.
+    mapping(address currency => uint256) public treasuryBalance;
+    /// @notice Opening tick for each quote currency. Zero means new launches cannot use it.
+    mapping(address currency => int24) public startTick;
+    /// @notice What `collect` would pay a token's fee recipient right now, in its quote currency.
     mapping(address token => uint256) public claimable;
 
     Launch[] private _launches;
@@ -74,9 +79,10 @@ contract BinkLaunchpad is IUnlockCallback {
 
     uint256 private _lock = 1;
 
-    event Launched(address indexed token, address indexed creator, address feeRecipient, uint24 fee, bytes32 poolId);
+    event Launched(address indexed token, address indexed creator, address feeRecipient, address quote, uint24 fee, bytes32 poolId);
     event FeesCollected(address indexed token, address indexed recipient, uint256 amount);
     event FeeRecipientChanged(address indexed token, address indexed recipient);
+    event QuoteChanged(address indexed currency, int24 startTick);
     event TreasuryChanged(address indexed treasury);
 
     error NotPoolManager();
@@ -84,6 +90,8 @@ contract BinkLaunchpad is IUnlockCallback {
     error BadName();
     error BadSymbol();
     error BadFee();
+    error BadQuote();
+    error BadValue();
     error BadMetadata();
     error ZeroAddress();
     error UnknownToken();
@@ -98,7 +106,7 @@ contract BinkLaunchpad is IUnlockCallback {
         _lock = 1;
     }
 
-    constructor(IPoolManager poolManager_, address treasury_) {
+    constructor(IPoolManager poolManager_, address treasury_, Quote[] memory quotes) {
         if (address(poolManager_) == address(0) || treasury_ == address(0)) revert ZeroAddress();
         Hooks.validateHookPermissions(
             IHooks(address(this)),
@@ -121,14 +129,9 @@ contract BinkLaunchpad is IUnlockCallback {
         );
         poolManager = poolManager_;
         treasury = treasury_;
-        // The start price sits on the upper edge of the range, so the position holds only the token.
-        launchLiquidity = uint128(
-            FullMath.mulDiv(
-                1_000_000_000e18,
-                FixedPoint96.Q96,
-                TickMath.getSqrtPriceAtTick(START_TICK) - TickMath.getSqrtPriceAtTick(MIN_TICK)
-            )
-        );
+        for (uint256 i; i < quotes.length; ++i) {
+            _setQuote(quotes[i].currency, quotes[i].startTick);
+        }
         emit TreasuryChanged(treasury_);
     }
 
@@ -139,15 +142,19 @@ contract BinkLaunchpad is IUnlockCallback {
 
     // ------------------------------------------------------------------ launch
 
-    /// @notice Creates a token and its pool. Any native coin sent buys tokens for the caller in the
-    /// same transaction, before anyone else can trade.
-    /// @param salt Random value. It keeps the token address unpredictable, so nobody can open its pool first.
+    /// @notice Creates a token and its pool.
+    /// @param quote Currency the pool is paired with, and in which all of its fees are paid.
+    /// @param firstBuy Quote amount spent on tokens for the caller in the same transaction, before
+    /// anyone else can trade. Send it as value for the native coin, or approve it to this contract.
+    /// @param salt Random value that makes the token address unpredictable.
     function launch(
         string calldata name,
         string calldata symbol,
         bytes calldata metadata,
         address feeRecipient,
         uint24 fee,
+        address quote,
+        uint256 firstBuy,
         bytes32 salt
     ) external payable nonReentrant returns (address token) {
         if (bytes(name).length == 0 || bytes(name).length > 64) revert BadName();
@@ -156,7 +163,11 @@ contract BinkLaunchpad is IUnlockCallback {
         if (metadata.length > MAX_METADATA) revert BadMetadata();
         if (feeRecipient == address(0)) revert ZeroAddress();
 
-        token = address(new BinkToken{salt: keccak256(abi.encode(msg.sender, salt))}(name, symbol));
+        int24 tick = startTick[quote];
+        if (tick == 0) revert BadQuote();
+        if (msg.value != (quote == address(0) ? firstBuy : 0)) revert BadValue();
+
+        token = _create(name, symbol, quote, salt);
         _launches.push(
             Launch({
                 token: token,
@@ -164,32 +175,30 @@ contract BinkLaunchpad is IUnlockCallback {
                 fee: fee,
                 creator: msg.sender,
                 feeRecipient: feeRecipient,
-                metadata: _store(metadata)
+                metadata: _store(metadata),
+                quote: quote
             })
         );
         _index[token] = _launches.length;
 
-        PoolKey memory key = _key(token);
-        poolManager.initialize(key, TickMath.getSqrtPriceAtTick(START_TICK));
-        emit Launched(token, msg.sender, feeRecipient, fee, PoolId.unwrap(key.toId()));
+        PoolKey memory key = _key(quote, token);
+        poolManager.initialize(key, TickMath.getSqrtPriceAtTick(tick));
+        emit Launched(token, msg.sender, feeRecipient, quote, fee, PoolId.unwrap(key.toId()));
 
-        uint256 spent = abi.decode(poolManager.unlock(abi.encode(true, token, msg.sender, msg.value)), (uint256));
-        if (msg.value > spent) {
-            (bool ok,) = msg.sender.call{value: msg.value - spent}("");
-            if (!ok) revert TransferFailed();
-        }
+        poolManager.unlock(abi.encode(true, quote, token, msg.sender, firstBuy));
     }
 
     // -------------------------------------------------------------------- fees
 
-    /// @notice Pays out a token's trading fees in the native coin. Anyone may call it; the money only
-    /// goes to the fee recipient.
+    /// @notice Pays out a token's trading fees in its quote currency. Anyone may call it; the
+    /// money only goes to the fee recipient.
     function collect(address token) external nonReentrant returns (uint256 amount) {
-        address recipient = _get(token).feeRecipient;
+        Launch storage item = _get(token);
+        address recipient = item.feeRecipient;
         amount = claimable[token];
         claimable[token] = 0;
         emit FeesCollected(token, recipient, amount);
-        _payOut(recipient, amount);
+        _payOut(item.quote, recipient, amount);
     }
 
     /// @notice Only the current recipient can hand the fee stream to someone else.
@@ -208,11 +217,18 @@ contract BinkLaunchpad is IUnlockCallback {
         emit TreasuryChanged(treasury_);
     }
 
-    /// @notice Pays the treasury its share. Anyone may call it.
-    function withdrawTreasury() external nonReentrant {
-        uint256 amount = treasuryBalance;
-        treasuryBalance = 0;
-        _payOut(treasury, amount);
+    /// @notice Adds a quote currency, changes its opening tick, or closes it to new launches with
+    /// zero. Existing tokens and pools are never affected.
+    function setQuote(address currency, int24 tick) external {
+        if (msg.sender != treasury) revert NotAllowed();
+        _setQuote(currency, tick);
+    }
+
+    /// @notice Pays the treasury its share in one currency. Anyone may call it.
+    function withdrawTreasury(address currency) external nonReentrant {
+        uint256 amount = treasuryBalance[currency];
+        treasuryBalance[currency] = 0;
+        _payOut(currency, treasury, amount);
     }
 
     // ------------------------------------------------------------------- hooks
@@ -223,16 +239,16 @@ contract BinkLaunchpad is IUnlockCallback {
         revert NotAllowed();
     }
 
-    /// @dev Handles swaps whose fixed amount is in the native coin: buys by input, sells by output.
+    /// @dev Handles swaps whose fixed amount is in the quote currency: buys by input, sells by output.
     function beforeSwap(address, PoolKey calldata key, SwapParams calldata params, bytes calldata)
         external
         onlyPoolManager
         returns (bytes4, BeforeSwapDelta, uint24)
     {
-        if (!_nativeIsSpecified(params)) return (IHooks.beforeSwap.selector, BeforeSwapDeltaLibrary.ZERO_DELTA, 0);
+        if (!_quoteIsSpecified(params)) return (IHooks.beforeSwap.selector, BeforeSwapDeltaLibrary.ZERO_DELTA, 0);
         address token = Currency.unwrap(key.currency1);
         uint256 fee = _specifiedFee(params.amountSpecified, _get(token).fee);
-        _charge(token, fee);
+        _charge(Currency.unwrap(key.currency0), token, fee);
         return (IHooks.beforeSwap.selector, toBeforeSwapDelta(fee.toInt128(), 0), 0);
     }
 
@@ -244,39 +260,46 @@ contract BinkLaunchpad is IUnlockCallback {
     {
         address token = Currency.unwrap(key.currency1);
         uint24 rate = _get(token).fee;
-        if (_nativeIsSpecified(params)) {
+        if (_quoteIsSpecified(params)) {
             // The fee was charged on the full amount, so the pool must have traded the full amount.
             int256 want = params.amountSpecified + int256(_specifiedFee(params.amountSpecified, rate));
             if (delta.amount0() != want) revert PartialFill();
             return (IHooks.afterSwap.selector, 0);
         }
-        int256 native = delta.amount0();
-        uint256 fee = native > 0 ? _feeWithin(uint256(native), rate) : _feeOnTop(uint256(-native), rate);
-        _charge(token, fee);
+        int256 moved = delta.amount0();
+        uint256 fee = moved > 0 ? _feeWithin(uint256(moved), rate) : _feeOnTop(uint256(-moved), rate);
+        _charge(Currency.unwrap(key.currency0), token, fee);
         return (IHooks.afterSwap.selector, fee.toInt128());
     }
 
     // ------------------------------------------------------------- pool manager
 
     function unlockCallback(bytes calldata data) external onlyPoolManager returns (bytes memory) {
-        (bool isLaunch, address token, address account, uint256 value) =
-            abi.decode(data, (bool, address, address, uint256));
+        (bool isLaunch, address quote, address token, address account, uint256 value) =
+            abi.decode(data, (bool, address, address, address, uint256));
 
         if (!isLaunch) {
-            // Turn native claims held here back into coins for the account.
-            poolManager.burn(address(this), 0, value);
-            poolManager.take(Currency.wrap(address(0)), account, value);
+            // Turn claims held here back into money for the account.
+            poolManager.burn(address(this), uint160(quote), value);
+            poolManager.take(Currency.wrap(quote), account, value);
             return "";
         }
 
         // The only liquidity change in this contract, and it only ever adds.
-        PoolKey memory key = _key(token);
+        PoolKey memory key = _key(quote, token);
+        int24 tick = startTick[quote];
+        // The start price sits on the upper edge of the range, so the position holds only the token.
+        uint256 liquidity = FullMath.mulDiv(
+            1_000_000_000e18,
+            FixedPoint96.Q96,
+            TickMath.getSqrtPriceAtTick(tick) - TickMath.getSqrtPriceAtTick(MIN_TICK)
+        );
         (BalanceDelta delta,) = poolManager.modifyLiquidity(
             key,
             ModifyLiquidityParams({
                 tickLower: MIN_TICK,
-                tickUpper: START_TICK,
-                liquidityDelta: int256(uint256(launchLiquidity)),
+                tickUpper: tick,
+                liquidityDelta: liquidity.toInt256(),
                 salt: 0
             }),
             ""
@@ -285,24 +308,29 @@ contract BinkLaunchpad is IUnlockCallback {
         BinkToken(token).transfer(address(poolManager), uint256(-int256(delta.amount1())));
         poolManager.settle();
 
-        if (value == 0) return abi.encode(uint256(0));
+        if (value == 0) return "";
         // Hooks do not run for this contract's own swap, so the first buy is charged here.
         uint256 fee = _feeWithin(value, _get(token).fee);
         BalanceDelta bought = poolManager.swap(
             key,
             SwapParams({
                 zeroForOne: true,
-                amountSpecified: -int256(value - fee),
+                amountSpecified: -(value - fee).toInt256(),
                 sqrtPriceLimitX96: TickMath.MIN_SQRT_PRICE + 1
             }),
             ""
         );
-        _charge(token, fee);
-        uint256 spent = uint256(-int256(bought.amount0())) + fee;
+        if (bought.amount0() != -(value - fee).toInt256()) revert PartialFill();
+        _charge(quote, token, fee);
         poolManager.sync(key.currency0);
-        poolManager.settle{value: spent}();
+        if (quote == address(0)) {
+            poolManager.settle{value: value}();
+        } else {
+            _pull(quote, account, address(poolManager), value);
+            poolManager.settle();
+        }
         poolManager.take(key.currency1, account, uint256(uint128(bought.amount1())));
-        return abi.encode(spent);
+        return "";
     }
 
     // ------------------------------------------------------------------- views
@@ -340,8 +368,7 @@ contract BinkLaunchpad is IUnlockCallback {
     }
 
     function poolIdOf(address token) external view returns (bytes32) {
-        _get(token);
-        return PoolId.unwrap(_key(token).toId());
+        return PoolId.unwrap(_key(_get(token).quote, token).toId());
     }
 
     // ---------------------------------------------------------------- internal
@@ -353,7 +380,7 @@ contract BinkLaunchpad is IUnlockCallback {
     }
 
     function _view(Launch storage item) private view returns (LaunchView memory) {
-        (uint160 sqrtPriceX96,,,) = poolManager.getSlot0(_key(item.token).toId());
+        (uint160 sqrtPriceX96,,,) = poolManager.getSlot0(_key(item.quote, item.token).toId());
         return LaunchView({
             token: item.token,
             creator: item.creator,
@@ -361,14 +388,15 @@ contract BinkLaunchpad is IUnlockCallback {
             createdAt: item.createdAt,
             fee: item.fee,
             sqrtPriceX96: sqrtPriceX96,
+            quote: item.quote,
             name: BinkToken(item.token).name(),
             symbol: BinkToken(item.token).symbol()
         });
     }
 
-    function _key(address token) private view returns (PoolKey memory) {
+    function _key(address quote, address token) private view returns (PoolKey memory) {
         return PoolKey({
-            currency0: Currency.wrap(address(0)),
+            currency0: Currency.wrap(quote),
             currency1: Currency.wrap(token),
             fee: 0,
             tickSpacing: TICK_SPACING,
@@ -385,8 +413,8 @@ contract BinkLaunchpad is IUnlockCallback {
         if (pointer == address(0)) revert BadMetadata();
     }
 
-    /// @dev True when the swap's fixed amount is the native side.
-    function _nativeIsSpecified(SwapParams calldata params) private pure returns (bool) {
+    /// @dev True when the swap's fixed amount is the quote side.
+    function _quoteIsSpecified(SwapParams calldata params) private pure returns (bool) {
         return (params.amountSpecified < 0) == params.zeroForOne;
     }
 
@@ -404,15 +432,44 @@ contract BinkLaunchpad is IUnlockCallback {
         return amount < 0 ? _feeWithin(uint256(-amount), rate) : _feeOnTop(uint256(amount), rate);
     }
 
-    /// @dev Books a fee and takes it as native claims in the pool manager.
-    function _charge(address token, uint256 fee) private {
+    /// @dev Books a fee and takes it as claims in the pool manager.
+    function _charge(address quote, address token, uint256 fee) private {
         uint256 cut = (fee * TREASURY_SHARE_BPS) / 10_000;
-        treasuryBalance += cut;
+        treasuryBalance[quote] += cut;
         claimable[token] += fee - cut;
-        poolManager.mint(address(this), 0, fee);
+        poolManager.mint(address(this), uint160(quote), fee);
     }
 
-    function _payOut(address to, uint256 amount) private {
-        if (amount > 0) poolManager.unlock(abi.encode(false, address(0), to, amount));
+    function _payOut(address quote, address to, uint256 amount) private {
+        if (amount > 0) poolManager.unlock(abi.encode(false, quote, address(0), to, amount));
+    }
+
+    function _setQuote(address currency, int24 tick) private {
+        if (tick % TICK_SPACING != 0 || tick <= MIN_TICK || tick >= -MIN_TICK) revert BadQuote();
+        startTick[currency] = tick;
+        emit QuoteChanged(currency, tick);
+    }
+
+    /// @dev Uniswap orders a pool's currencies by address. Trying salts until the token sorts after
+    /// its quote keeps every pool the same way round.
+    function _create(string calldata name, string calldata symbol, address quote, bytes32 salt)
+        private
+        returns (address)
+    {
+        bytes32 initHash = keccak256(abi.encodePacked(type(BinkToken).creationCode, abi.encode(name, symbol)));
+        bytes32 tokenSalt = keccak256(abi.encode(msg.sender, salt));
+        while (
+            uint160(uint256(keccak256(abi.encodePacked(hex"ff", address(this), tokenSalt, initHash)))) <= uint160(quote)
+        ) {
+            tokenSalt = keccak256(abi.encode(tokenSalt));
+        }
+        return address(new BinkToken{salt: tokenSalt}(name, symbol));
+    }
+
+    /// @dev Accepts ERC-20s that return nothing as well as those that return true.
+    function _pull(address currency, address from, address to, uint256 amount) private {
+        (bool ok, bytes memory result) =
+            currency.call(abi.encodeWithSignature("transferFrom(address,address,uint256)", from, to, amount));
+        if (!ok || (result.length > 0 && !abi.decode(result, (bool)))) revert TransferFailed();
     }
 }

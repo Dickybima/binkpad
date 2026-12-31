@@ -2,21 +2,22 @@
 import Link from "next/link";
 import { useState } from "react";
 import { swap } from "@/lib/actions";
-import { amount, usd } from "@/lib/format";
+import { quoteOf } from "@/lib/quotes";
+import { amount, plain, usd } from "@/lib/format";
 import type { Quote, Sort, Token, TokenList } from "@/lib/types";
 import { getJson, useLive } from "@/lib/useLive";
 import { Avatar, Page, PageHead, Problem, Tabs } from "./ui";
 import { useWallet } from "./Wallet";
 
 export function Trade() {
-  const [size, setSize] = useState("0.1");
+  const [size, setSize] = useState("5");
   const [sort, setSort] = useState<Sort>("mcap");
   const { data, error } = useLive<TokenList>(`/api/v1/token-launches?sort=${sort}&limit=30`, null, 20_000);
   return (
     <Page>
       <PageHead eyebrow="Trade" title="Two tap buys" aside={
-        <div className="flex items-center gap-3"><span className="eyebrow">Size</span><Tabs label="Trade size" value={size} onChange={setSize} options={[["0.01", "0.01 OKB"], ["0.1", "0.1 OKB"], ["1", "1 OKB"]]} /></div>
-      }>Pick a size and tap a token to see what you get after fees. Tap again to buy, with 3% slippage at most.</PageHead>
+        <div className="flex items-center gap-3"><span className="eyebrow">Size</span><Tabs label="Trade size" value={size} onChange={setSize} options={[["1", "$1"], ["5", "$5"], ["25", "$25"], ["100", "$100"]]} /></div>
+      }>Pick a size and tap a token to see what you get after fees. Tap again to buy, paying in the currency it is paired with, with 3% slippage at most.</PageHead>
       <Tabs label="Order" value={sort} onChange={setSort} options={[["mcap", "Market cap"], ["latest", "Latest"]]} />
       <div className="mt-4 grid gap-2">
         {error && !data ? <Problem>{error}</Problem> : !data ? Array.from({ length: 8 }, (_, i) => <div key={i} className="panel h-[70px] animate-pulse" />)
@@ -33,17 +34,19 @@ function Row({ t, size }: { t: Token; size: string }) {
 
   async function tap() {
     if (step === "buy" && !address) return signIn();
+    if (!t.quoteUsd) return setState(`The ${t.quote} price is unavailable right now.`);
     setStep("busy");
+    const pay = plain(Number(size) / t.quoteUsd, quoteOf(t.quote).decimals);
     try {
       if (step === "quote") {
         setState("Pricing…");
-        const q = await getJson<Quote>(`/api/v1/quote?token=${t.address}&side=buy&amount=${size}`);
-        setState(`≈ ${amount(Number(q.amountOut))} $${t.symbol}`);
+        const q = await getJson<Quote>(`/api/v1/quote?token=${t.address}&side=buy&amount=${pay}`);
+        setState(`${pay} ${t.quote} ≈ ${amount(Number(q.amountOut))} $${t.symbol}`);
         setStep("buy");
         return;
       }
-      await swap({ token: t.address, symbol: t.symbol, side: "buy", amount: size, slippagePct: 3, wallet: address, send, say: setState });
-      setState(`Bought $${t.symbol} with ${size} OKB`);
+      await swap({ token: t.address, symbol: t.symbol, quote: quoteOf(t.quote), side: "buy", amount: pay, slippagePct: 3, wallet: address, send, say: setState });
+      setState(`Bought $${t.symbol} with ${pay} ${t.quote}`);
     } catch (e) {
       setState((e as Error).message);
     }
@@ -55,10 +58,10 @@ function Row({ t, size }: { t: Token; size: string }) {
       <Avatar symbol={t.symbol} image={t.image} size={42} />
       <div className="min-w-0 flex-1">
         <Link href={`/token/${t.address}`} className="block truncate font-semibold hover:underline">{t.name} <span className="font-mono text-xs font-normal text-muted">${t.symbol}</span></Link>
-        <p role="status" className={`mt-1 break-words font-mono text-xs ${state ? "text-acid" : "text-muted"}`}>{state || `${t.feePct}% fee`}</p>
+        <p role="status" className={`mt-1 break-words font-mono text-xs ${state ? "text-acid" : "text-muted"}`}>{state || `${t.quote} pair · ${t.feePct}% fee`}</p>
       </div>
       <div className="hidden text-right sm:block"><b className="font-display">{usd(t.marketCapUsd)}</b><p className="font-mono text-[0.65rem] text-muted">MARKET CAP</p></div>
-      <button onClick={tap} disabled={step === "busy"} className={`btn text-xs! ${step === "buy" ? "btn-main" : "btn-line"}`}>{step === "buy" ? (address ? "Confirm buy" : "Sign in") : `Buy ${size}`}</button>
+      <button onClick={tap} disabled={step === "busy"} className={`btn text-xs! ${step === "buy" ? "btn-main" : "btn-line"}`}>{step === "buy" ? (address ? "Confirm buy" : "Sign in") : `Buy $${size}`}</button>
     </div>
   );
 }

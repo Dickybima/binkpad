@@ -7,16 +7,18 @@ import { balances } from "@/lib/chain";
 import { BINK_TOKEN, CLUB_MIN } from "@/lib/config";
 import { amount, count, usd } from "@/lib/format";
 import type { Fees, Token, TokenList } from "@/lib/types";
+import { QUOTES, quoteOf } from "@/lib/quotes";
 import { getJson, useLive } from "@/lib/useLive";
 import { Logo } from "./Logo";
 import { Avatar, Empty, Gate, Page, PageHead, Problem, Stats } from "./ui";
 import { useWallet } from "./Wallet";
 
+const STABLES = QUOTES.filter((q) => q.stable);
 type Holding = { token: Token; amount: number; value: number };
 
 export function Portfolio() {
   const { address } = useWallet();
-  const [state, setState] = useState<{ for: string; okb: number; okbUsd: number | null; held: Holding[]; unread: number } | { for: string; error: string } | null>(null);
+  const [state, setState] = useState<{ for: string; okb: number; okbUsd: number | null; stable: number; held: Holding[]; unread: number } | { for: string; error: string } | null>(null);
 
   useEffect(() => {
     if (!address) return;
@@ -25,11 +27,14 @@ export function Portfolio() {
       try {
         const { tokens } = await getJson<TokenList>("/api/v1/token-launches?sort=mcap&limit=100");
         const [b, rate] = await Promise.all([
-          balances(address, tokens.map((t) => t.address)),
+          balances(address, [...tokens.map((t) => t.address), ...STABLES.map((q) => q.address), quoteOf("WOKB").address]),
           getJson<{ okbUsd: number | null }>("/api/v1/stats").then((r) => r.okbUsd, () => null),
         ]);
         const held = tokens.map((token, i) => ({ token, amount: b.tokens[i] ?? 0, value: (b.tokens[i] ?? 0) * (token.priceUsd ?? 0) })).filter((h) => h.amount > 0).sort((x, y) => y.value - x.value);
-        if (live) setState({ for: address, okb: b.okb, okbUsd: rate, held, unread: b.tokens.filter((n) => n === null).length });
+        if (live) setState({ for: address, okb: b.okb + (b.tokens[tokens.length + STABLES.length] ?? 0), okbUsd: rate, held,
+          // The batch reader assumes 18 decimals.
+          stable: STABLES.reduce((n, q, i) => n + (b.tokens[tokens.length + i] ?? 0) * 10 ** (18 - q.decimals), 0),
+          unread: b.tokens.filter((n) => n === null).length });
       } catch (e) {
         if (live) setState({ for: address, error: (e as Error).message });
       }
@@ -43,7 +48,7 @@ export function Portfolio() {
       <PageHead eyebrow="Wallet" title="Your wallet" />
       {!address ? <Gate title="Sign in to see your wallet" text="Your OKB and token balances show up here once you connect." /> : !s ? <div className="panel h-40 animate-pulse" /> : "error" in s ? <Problem>{s.error}</Problem> : (
         <>
-          <Stats cols={3} items={[["OKB", amount(s.okb)], ["OKB value", usd(s.okbUsd && s.okb * s.okbUsd)], ["Token value", usd(s.okbUsd && s.held.reduce((n, h) => n + h.value, 0))]]} />
+          <Stats items={[["OKB + WOKB", amount(s.okb)], ["OKB value", usd(s.okbUsd && s.okb * s.okbUsd)], ["Stablecoins", usd(s.stable)], ["Token value", usd(s.held.some((h) => h.token.priceUsd === null) ? null : s.held.reduce((n, h) => n + h.value, 0))]]} />
           <div className="mt-6 grid gap-2">
             {s.held.map((h) => (
               <Link key={h.token.address} href={`/token/${h.token.address}`} className="panel flex min-w-0 items-center gap-3 p-3 hover:border-muted">
@@ -54,7 +59,7 @@ export function Portfolio() {
             ))}
             {!s.held.length && <Problem>None of the 100 largest Bink tokens are in this wallet.</Problem>}
           </div>
-          <p className="mt-4 text-xs text-muted">Bink checks OKB and the 100 largest Bink tokens. Smaller tokens you hold may not be listed.{s.unread > 0 && ` ${s.unread} could not be read just now.`}</p>
+          <p className="mt-4 text-xs text-muted">Bink checks OKB, WOKB, four stablecoins and the 100 largest Bink tokens. Smaller tokens you hold may not be listed.{s.unread > 0 && ` ${s.unread} could not be read just now.`}</p>
         </>
       )}
     </Page>
@@ -88,16 +93,16 @@ export function FeesView() {
       <PageHead eyebrow="Creator fees" title="Your earnings">Tokens that pay your wallet, and what is waiting to be claimed.</PageHead>
       {!address ? <Gate title="Sign in to see your fees" text="Use the wallet set as fee recipient on your tokens." /> : error && !data ? <Problem>{error}</Problem> : !data ? <div className="panel h-40 animate-pulse" /> : !data.tokens.length ? <Empty title="No creator fees yet" text="None of the 300 newest launches names this wallet as its fee recipient." /> : (
         <>
-          <Stats cols={3} items={[["Claimable", `${amount(data.totalOkb)} OKB`], ["Value", usd(data.totalUsd)], ["Tokens", count(data.tokens.length)]]} />
+          <Stats cols={3} items={[["Claimable", usd(data.totalUsd)], ["Paid in", [...new Set(data.tokens.map((t) => t.quote))].join(", ")], ["Tokens", count(data.tokens.length)]]} />
           <p role="status" className="my-4 min-h-5 text-sm text-muted">{note}</p>
           <div className="grid gap-2">{data.tokens.map((t) => (
             <div key={t.address} className="panel flex min-w-0 items-center gap-3 p-3">
               <Avatar symbol={t.symbol} image={t.image} size={40} />
-              <div className="min-w-0 flex-1"><Link href={`/token/${t.address}`} className="block truncate font-semibold hover:underline">{t.name} <span className="font-mono text-xs font-normal text-muted">${t.symbol}</span></Link><p className="truncate font-mono text-xs text-muted">{amount(t.claimOkb)} OKB</p></div>
-              <button onClick={() => claim(t)} disabled={Boolean(busy) || !t.claimOkb} className="btn btn-main text-xs!">{busy === t.address ? "Claiming…" : "Claim"}</button>
+              <div className="min-w-0 flex-1"><Link href={`/token/${t.address}`} className="block truncate font-semibold hover:underline">{t.name} <span className="font-mono text-xs font-normal text-muted">${t.symbol}</span></Link><p className="truncate font-mono text-xs text-muted">{amount(t.claim)} {t.quote}</p></div>
+              <button onClick={() => claim(t)} disabled={Boolean(busy) || !t.claim} className="btn btn-main text-xs!">{busy === t.address ? "Claiming…" : "Claim"}</button>
             </div>
           ))}</div>
-          <p className="mt-4 text-xs text-muted">Amounts are your 80% share. Buys and sells both pay fees in OKB, never in the token.</p>
+          <p className="mt-4 text-xs text-muted">Amounts are your 80% share. Fees are paid in the currency each token is paired with, never in the token itself.</p>
         </>
       )}
     </Page>

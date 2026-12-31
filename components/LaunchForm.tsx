@@ -5,6 +5,7 @@ import { useState } from "react";
 import type { Address } from "viem";
 import { launchToken } from "@/lib/actions";
 import { LAUNCHPAD } from "@/lib/config";
+import { QUOTES, quoteOf, type QuoteToken } from "@/lib/quotes";
 import { FEES } from "@/lib/launchpad";
 import { shrinkLogo } from "@/lib/logoFile";
 import { encodeMetadata, type SOCIAL_KEYS } from "@/lib/metadata";
@@ -24,6 +25,7 @@ export function LaunchForm(start: { name: string; symbol: string }) {
   const [logoError, setLogoError] = useState("");
   const [recipient, setRecipient] = useState("");
   const [fee, setFee] = useState(1);
+  const [quote, setQuote] = useState<QuoteToken>(quoteOf("WOKB"));
   const [description, setDescription] = useState("");
   const [socials, setSocials] = useState<Record<string, string>>({});
   const [firstBuy, setFirstBuy] = useState("");
@@ -43,16 +45,16 @@ export function LaunchForm(start: { name: string; symbol: string }) {
   }
 
   const badLink = SOCIALS.find(([k]) => socials[k]?.trim() && !safeUrl(socials[k].trim()));
-  const next = !name.trim() ? "Add a name to continue." : !symbol ? "Add a ticker to continue." : !logo ? "Add a logo to continue." : recipient && !isAddress(recipient) ? "The fee recipient is not a valid address." : badLink ? `The ${badLink[1]} must start with https://` : firstBuy && !/^\d{1,9}(\.\d{1,18})?$/.test(firstBuy) ? "The first buy is not a number." : "";
+  const next = !name.trim() ? "Add a name to continue." : !symbol ? "Add a ticker to continue." : !logo ? "Add a logo to continue." : recipient && !isAddress(recipient) ? "The fee recipient is not a valid address." : badLink ? `The ${badLink[1]} must start with https://` : firstBuy && !new RegExp(`^\\d{1,9}(\\.\\d{1,${quote.decimals}})?$`).test(firstBuy) ? "The first buy is not a number." : "";
   const hint = "mt-1.5 text-xs leading-relaxed text-muted";
 
   async function go() {
     setBusy(true);
-    setNote("Confirm the launch in your wallet");
+    setNote("Checking…");
     try {
       const links = Object.fromEntries(SOCIALS.flatMap(([k]) => { const url = safeUrl(socials[k]?.trim()); return url ? [[k, url]] : []; }));
       const token = await launchToken({
-        name: name.trim(), symbol, feePct: fee, send,
+        name: name.trim(), symbol, feePct: fee, quote, wallet: address, send, say: setNote,
         metadata: encodeMetadata({ description: description.trim(), image: logo!.url, socials: links }),
         feeRecipient: (recipient || address) as Address,
         firstBuy: Number(firstBuy) > 0 ? firstBuy : "",
@@ -88,10 +90,15 @@ export function LaunchForm(start: { name: string; symbol: string }) {
           </div>
           <label><span className="eyebrow">Description</span><textarea className="field mt-1.5 min-h-20" rows={3} maxLength={500} placeholder="What's the story?" value={description} onChange={(e) => setDescription(e.target.value)} /></label>
           <details open className="rounded-md border border-line p-4"><summary className="text-sm font-semibold">Socials (optional)</summary><div className="mt-4 grid gap-3 sm:grid-cols-3">{SOCIALS.map(([k, s]) => <input key={k} className="field" type="url" maxLength={200} aria-label={s} placeholder={s} value={socials[k] ?? ""} onChange={(e) => setSocials({ ...socials, [k]: e.target.value })} />)}</div></details>
+          <fieldset>
+            <legend className="eyebrow">Paired with</legend>
+            <div className="mt-1.5 grid grid-cols-4 gap-1 rounded-md bg-panel2 p-1">{QUOTES.map((q) => <button type="button" key={q.symbol} aria-pressed={quote === q} onClick={() => { setQuote(q); setFirstBuy(""); }} className={`rounded-[3px] py-1.5 text-sm font-semibold ${quote === q ? "bg-bg" : "text-muted hover:text-fg"}`}>{q.symbol}</button>)}</div>
+            <p className={hint}>Buyers pay in {quote.symbol}, and your fees arrive in {quote.symbol}. The pair cannot change after launch.</p>
+          </fieldset>
           <details open className="rounded-md border border-line p-4">
             <summary className="text-sm font-semibold">Fees</summary>
             <label className="mt-4 block"><span className="eyebrow">Fee recipient</span><input className="field mt-1.5 font-mono" placeholder={address || "0x…"} value={recipient} onChange={(e) => setRecipient(e.target.value.trim())} /></label>
-            <p className={hint}>Gets 80% of the fee on each trade, always in OKB. Bink keeps 20%. Leave empty to use your own wallet.</p>
+            <p className={hint}>Gets 80% of the fee on each trade, always in {quote.symbol}. Bink keeps 20%. Leave empty to use your own wallet.</p>
             <fieldset className="mt-5"><legend className="eyebrow">Trading fee</legend><div className="mt-1.5 grid grid-cols-5 gap-1 rounded-md bg-panel2 p-1">{FEES.map((f) => <button type="button" key={f} aria-pressed={fee === f} onClick={() => setFee(f)} className={`rounded-[3px] py-1.5 text-sm font-semibold ${fee === f ? "bg-bg" : "text-muted hover:text-fg"}`}>{f}%</button>)}</div></fieldset>
             <p className={hint}>Taken from every buy and sell. It is set at launch and never changes.</p>
           </details>
@@ -100,11 +107,11 @@ export function LaunchForm(start: { name: string; symbol: string }) {
           <section className="panel p-5">
             <h2 className="eyebrow font-normal!">Preview</h2>
             <div className="mt-2 flex items-center gap-3"><Avatar symbol={symbol || "?"} image={logo?.url} size={56} /><div className="min-w-0"><p className="truncate font-semibold">{name || "Token name"}</p><p className="text-sm text-muted">${symbol || "TICKER"}</p></div></div>
-            <p className="mt-4 flex justify-between text-xs text-muted"><span>{fee}% fee</span><span>Opens at about 30 OKB</span></p>
+            <p className="mt-4 flex justify-between text-xs text-muted"><span>{fee}% fee</span><span>Opens at about {quote.opens}</span></p>
           </section>
           <section className="panel p-5">
-            <label><span className="eyebrow">First buy (OKB, optional)</span><input className="field mt-1.5" inputMode="decimal" placeholder="0" value={firstBuy} onChange={(e) => setFirstBuy(e.target.value.replace(",", ".").trim())} /></label>
-            <p className={hint}>Included in the launch itself, ahead of other buyers.</p>
+            <label><span className="eyebrow">First buy ({quote.symbol}, optional)</span><input className="field mt-1.5" inputMode="decimal" placeholder="0" value={firstBuy} onChange={(e) => setFirstBuy(e.target.value.replace(",", ".").trim())} /></label>
+            <p className={hint}>Included in the launch itself, ahead of other buyers.{quote.symbol !== "OKB" && " Needs one approval first."}{quote.symbol === "WOKB" && " Missing WOKB is wrapped from your OKB."}</p>
             {address ? <button onClick={go} disabled={busy || Boolean(next) || !LAUNCHPAD} className="btn btn-main mt-5 w-full">{!LAUNCHPAD ? "Launchpad not live yet" : busy ? "Launching…" : "Launch token"}</button> : <button onClick={signIn} className="btn btn-main mt-5 w-full">Sign in</button>}
             <p className={hint} aria-live="polite">{next || note || "Launching is final: the name, logo, links and fee cannot be edited later."}</p>
           </section>

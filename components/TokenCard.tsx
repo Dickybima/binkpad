@@ -18,7 +18,7 @@ export function TokenCard({ t }: { t: Token }) {
       <div className="mt-auto flex items-baseline justify-between pt-3">
         <span className="eyebrow">Mcap</span><span className="font-display text-lg font-bold">{usd(t.marketCapUsd)}</span>
       </div>
-      <p className="mt-1 flex justify-between font-mono text-[0.7rem] text-muted"><span>{price(t.priceUsd)}</span><span>{t.feePct}% fee</span></p>
+      <p className="mt-1 flex justify-between font-mono text-[0.7rem] text-muted"><span>{price(t.priceUsd)}</span><span>{t.quote} · {t.feePct}% fee</span></p>
     </Link>
   );
 }
