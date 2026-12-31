@@ -37,6 +37,13 @@ export const zh: Record<string, string> = {
   "Market data is unavailable right now. Reload in a moment.": "暂时无法获取市场数据，请稍后刷新。", "No tokens have launched yet.": "还没有发行任何代币。",
   "Price": "价格", "Launched": "发行时间", "Creator": "创建者", "Combined market cap": "总市值", "Largest": "市值最高",
 
+  // Buyback and burn
+  "Buyback and burn": "回购与销毁", "Bought at launch": "发行时买入", "Bought back": "回购", "Burned": "已销毁", "for {n} OKB": "花费 {n} OKB", "$BINK burned for good": "枚 $BINK 已永久销毁", "burned for good": "已永久销毁", "of supply": "的总量",
+  "See every burn": "查看全部销毁记录", "Trade $BINK": "交易 $BINK", "Share of supply": "占总量比例", "Spent on $BINK": "用于购买 $BINK", "Burns": "销毁次数", "History": "历史记录", "Official wallet": "官方钱包", "Burn address": "销毁地址",
+  "Bink's official wallet buys $BINK on the open market and sends it to an address nobody can spend from.": "Bink 官方钱包在公开市场买入 $BINK，并发送到无人能动用的地址。",
+  "Everything here is read from X Layer, and new transactions show up within a few minutes.": "以上数据均读取自 X Layer，新交易会在几分钟内显示。",
+  "Past burns do not promise future ones, and a burn does not mean the price will rise.": "过去的销毁不代表未来还会销毁，销毁也不意味着价格会上涨。",
+
   // Metrics
   "Launchpad activity": "发射台动态", "Read live from the Bink contract on X Layer. Rankings cover the 300 newest launches.": "数据实时读取自 X Layer 上的 Bink 合约。排名涵盖最近发行的 300 个代币。",
   "Tokens launched": "已发行代币", "Average market cap": "平均市值", "Launched last hour": "过去 1 小时发行", "OKB price": "OKB 价格", "Largest token": "市值最高的代币", "Launched last 24h": "过去 24 小时发行",

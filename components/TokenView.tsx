@@ -8,6 +8,7 @@ import type { TokenDetail, TokenPage, Trade } from "@/lib/types";
 import { quoteOf } from "@/lib/quotes";
 import { poolId } from "@/lib/uniswap";
 import { useLive } from "@/lib/useLive";
+import { BurnLine } from "./Burn";
 import { Chart } from "./Chart";
 import { officialStatus } from "@/lib/official";
 import { Official } from "./Official";
@@ -49,6 +50,7 @@ export function TokenView({ initial, side, amount: size }: { initial: TokenPage;
         <div className="flex gap-3"><CopyButton value={() => location.href} className="btn btn-line text-xs!">{tr("Copy link")}</CopyButton><button onClick={share} className="btn btn-main text-xs!"><Share2 size={14} />{tr("Share on X")}</button></div>
       </header>
       {officialStatus(t) === "copy" && <p role="alert" className="mt-6 rounded-md border border-down bg-down/10 px-4 py-3 text-sm">{tr("This is not Bink's token. It uses the Bink name, but the Bink wallet did not launch it.")}</p>}
+      {officialStatus(t) === "official" && <BurnLine />}
       {t.description && <p className="mt-6 max-w-3xl whitespace-pre-line break-words text-sm leading-relaxed text-muted">{t.description}</p>}
       <div className="mt-6"><Stats items={[["Price", price(t.priceUsd)], ["Market cap", usd(t.marketCapUsd)], ["24h volume", usd(t.volume24hUsd)], ["24h change", t.change24h === null ? "n/a" : <span key="c" className={t.change24h >= 0 ? "text-up" : "text-down"}>{t.change24h >= 0 ? "+" : ""}{t.change24h.toFixed(1)}%</span>]]} /></div>
       <div className="mt-6 grid items-start gap-6 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">

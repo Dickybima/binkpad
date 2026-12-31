@@ -1,5 +1,5 @@
 "use client";
-import { Bot, ChartCandlestick, ChartColumn, ChevronDown, Coins, FileText, LifeBuoy, LogOut, Menu, MessageSquare, Plus, Rocket, Search, Shield, Trophy, Wallet, X, BookOpen, type LucideIcon } from "lucide-react";
+import { Bot, ChartCandlestick, ChartColumn, ChevronDown, Coins, FileText, Flame, LifeBuoy, LogOut, Menu, MessageSquare, Plus, Rocket, Search, Shield, Trophy, Wallet, X, BookOpen, type LucideIcon } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
@@ -23,6 +23,7 @@ const NAV: { title: string; items: Item[] }[] = [
     { href: "/leaderboard", label: "Leaderboard", icon: Trophy },
     { href: "/metrics", label: "Metrics", icon: ChartColumn },
     { href: "/fees", label: "Creator fees", icon: Coins },
+    { href: "/burn", label: "Buyback and burn", icon: Flame },
   ] },
   { title: "Resources", items: [
     { href: "/docs", label: "Docs", icon: BookOpen },

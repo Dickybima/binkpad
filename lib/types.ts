@@ -44,3 +44,6 @@ export type Fees = { totalUsd: number | null; tokens: (Token & { claim: number }
 export type AgentReply = { text: string; tokens?: Token[]; link?: { href: string; label: string }; /** Opens a trade the reader can confirm in the chat. */ trade?: { token: Token; side: "buy" | "sell"; amount: string } };
 
 export type Treasury = { address: Address; totalUsd: number | null; balances: { quote: QuoteSymbol; amount: number; usd: number | null }[]; okbOpen: boolean };
+/** "launch" is the purchase made in the launch transaction itself. */
+export type BurnEvent = { kind: "launch" | "buy" | "burn"; amount: number; okb: number; timestamp: number; txHash: string };
+export type Burns = { burned: number; share: number; okb: number; burns: number; events: BurnEvent[] };

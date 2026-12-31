@@ -175,7 +175,7 @@ test("every message and chat reply in lib has a Chinese version, with the same v
     assert.deepEqual([...names(zh)].sort(), [...names(en)].sort(), en);
   }
   const missing: string[] = [];
-  for (const file of ["lib/actions.ts", "lib/agent.ts", "lib/chain.ts", "lib/logoFile.ts", "lib/rpc.ts", "lib/market.ts", "lib/useLive.ts", "components/Wallet.tsx", "components/Trade.tsx", "components/LaunchForm.tsx", "components/Account.tsx"]) {
+  for (const file of ["lib/actions.ts", "lib/agent.ts", "lib/chain.ts", "lib/logoFile.ts", "lib/rpc.ts", "lib/market.ts", "lib/useLive.ts", "components/Wallet.tsx", "components/Trade.tsx", "components/LaunchForm.tsx", "components/Account.tsx", "components/Burn.tsx"]) {
     const code = readFileSync(new URL(`../${file}`, import.meta.url), "utf8");
     for (const m of code.matchAll(/(?:Error\(|say\(|setNote\(|setState\(|tr\(|text: |label: )(?:[^"`\n?]*\? )?("[^"\n]+"|`[^`\n]+`)/g)) {
       const text = m[1].slice(1, -1).replace("${side}", "buy").replace("${caution(t)}", "").replace("${change}", "").replace(/token\$\{f\.tokens.*?"s"\}/, "tokens").replace(/\$\{CHAIN\.name\}/g, "X Layer").replace(/\$\{[^{}]*(\{[^{}]*\}[^{}]*)*\}/g, "X");

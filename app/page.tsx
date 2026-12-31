@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { BurnPanel } from "@/components/Burn";
 import { Feed } from "@/components/Feed";
 import { T } from "@/components/Lang";
 import { AskBox, Discover } from "@/components/Home";
@@ -44,6 +45,7 @@ export default async function Home() {
       <Feed />
 
       <div className="mx-auto max-w-[74rem] px-4 pb-16 sm:px-8">
+        <BurnPanel />
         <Discover initial={fresh} />
 
         <section className="mt-24">
