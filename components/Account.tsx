@@ -1,15 +1,13 @@
 "use client";
-import { Check, Lock } from "lucide-react";
+
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { collectFees } from "@/lib/actions";
 import { balances } from "@/lib/chain";
-import { BINK_TOKEN, CLUB_MIN } from "@/lib/config";
 import { amount, count, usd } from "@/lib/format";
 import type { Fees, Token, TokenList } from "@/lib/types";
 import { QUOTES, quoteOf } from "@/lib/quotes";
 import { getJson, useLive } from "@/lib/useLive";
-import { Logo } from "./Logo";
 import { Avatar, Empty, Gate, Page, PageHead, Problem, Stats } from "./ui";
 import { useWallet } from "./Wallet";
 
@@ -106,52 +104,5 @@ export function FeesView() {
         </>
       )}
     </Page>
-  );
-}
-
-function ClubStatus() {
-  const { address, signIn } = useWallet();
-  const [held, setHeld] = useState<{ for: string; n: number | null } | null>(null);
-  useEffect(() => {
-    if (!address || !BINK_TOKEN) return;
-    let live = true;
-    balances(address, [BINK_TOKEN]).then((b) => live && setHeld({ for: address, n: b.tokens[0] }), () => live && setHeld({ for: address, n: null }));
-    return () => { live = false; };
-  }, [address]);
-  const mine = held?.for === address ? held : null;
-  const text = !BINK_TOKEN ? "$BINK has not launched yet. Any token using the name today is not ours."
-    : !address ? "Sign in to check your wallet."
-    : !mine ? "Checking your balance…"
-    : mine.n === null ? "The network did not answer. Reload to try again."
-    : mine.n >= CLUB_MIN ? `You are in, holding ${amount(mine.n)} $BINK.`
-    : `You hold ${amount(mine.n)} $BINK. ${amount(CLUB_MIN - mine.n)} more to join.`;
-  return <div className="mt-8 flex items-center justify-between gap-4 rounded-md border border-line bg-panel2 p-4"><p className="text-sm text-muted">{text}</p>{BINK_TOKEN && !address && <button onClick={signIn} className="btn btn-main">Sign in</button>}</div>;
-}
-
-export function Club() {
-  const line = "flex items-center gap-3 text-sm";
-  return (
-    <div className="mx-auto max-w-5xl px-4 pb-20 pt-12">
-      <div className="mx-auto max-w-xl text-center">
-        <Logo size={46} className="mx-auto" />
-        <h1 className="mt-5 text-4xl sm:text-5xl">Bink Club</h1>
-        <p className="mt-3 text-muted">Hold <b className="text-fg">1,000,000 $BINK</b> to join. Members get new tools first.</p>
-      </div>
-      <div className="mt-10 grid gap-6 md:grid-cols-[3fr_4fr]">
-        <section className="panel p-8">
-          <p className="eyebrow">Everyone</p><h2 className="mt-2 text-3xl">Free</h2>
-          <ul className="mt-6 grid gap-3 text-muted">
-            {["Chat with the agent", "Buy, sell and launch tokens", "Wallet and creator fees"].map((x) => <li key={x} className={line}><Check size={16} />{x}</li>)}
-            <li className={`${line} opacity-60`}><Lock size={16} />Early access</li>
-          </ul>
-        </section>
-        <section className="panel raised border-accent! p-8">
-          <p className="eyebrow text-acid!">Club</p><h2 className="mt-2 text-3xl">Hold 1M $BINK</h2>
-          <ul className="mt-6 grid gap-3">{["Everything in Free", "Higher limits as features arrive", "Early access to new tools"].map((x) => <li key={x} className={line}><Check size={16} className="text-acid" />{x}</li>)}</ul>
-          <ClubStatus />
-        </section>
-      </div>
-      <section className="panel mt-6 p-6"><h2 className="eyebrow font-normal!">How it works</h2><p className="mt-2 text-sm leading-relaxed text-muted">Membership follows the balance of the wallet you sign in with. There is no fee, subscription or deposit: keep the tokens in your own wallet, and fall below the amount to leave.</p></section>
-    </div>
   );
 }

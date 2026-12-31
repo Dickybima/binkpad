@@ -1,5 +1,5 @@
 "use client";
-import { Bot, ChartCandlestick, ChartColumn, ChevronDown, Coins, FileText, Gem, KeyRound, LifeBuoy, LogOut, Menu, MessageSquare, Plus, Rocket, Search, Shield, Sparkles, SquareTerminal, Trophy, Wallet, X, BookOpen, type LucideIcon } from "lucide-react";
+import { Bot, ChartCandlestick, ChartColumn, ChevronDown, Coins, FileText, KeyRound, LifeBuoy, LogOut, Menu, MessageSquare, Plus, Rocket, Search, Shield, Sparkles, SquareTerminal, Trophy, Wallet, X, BookOpen, type LucideIcon } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
@@ -28,12 +28,9 @@ const NAV: { title: string; items: Item[] }[] = [
     { href: "/api-keys", label: "API Keys", icon: KeyRound },
     { href: "/docs#api", label: "Market API", icon: SquareTerminal },
   ] },
-  { title: "Platform", items: [
-    { href: "/club", label: "Club", icon: Gem },
-    ...(X_URL ? [{ href: X_URL, label: "Bink on X", icon: X }] : []),
-  ] },
   { title: "Resources", items: [
     { href: "/docs", label: "Docs", icon: BookOpen },
+    ...(X_URL ? [{ href: X_URL, label: "Bink on X", icon: X }] : []),
     ...(SUPPORT_URL ? [{ href: SUPPORT_URL, label: "Contact support", icon: LifeBuoy }] : []),
     { href: "/terms", label: "Terms of Service", icon: FileText },
     { href: "/privacy", label: "Privacy Policy", icon: Shield },

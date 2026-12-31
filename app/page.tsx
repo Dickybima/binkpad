@@ -79,10 +79,10 @@ export default async function Home() {
 
         <section className="panel raised mt-16 flex flex-wrap items-center justify-between gap-6 p-8">
           <div>
-            <h2 className="text-3xl">Open to everyone. Early for the Club.</h2>
-            <p className="mt-2 text-muted">Holding 1,000,000 $BINK will get you new tools before anyone else.</p>
+            <h2 className="text-3xl">Ready when you are.</h2>
+            <p className="mt-2 text-muted">Ask about a token, or put your own on X Layer.</p>
           </div>
-          <div className="flex gap-3"><Link href="/chat" className="btn btn-main">Open chat</Link><Link href="/club" className="btn btn-line">See the Club</Link></div>
+          <div className="flex gap-3"><Link href="/chat" className="btn btn-main">Open chat</Link><Link href="/launch" className="btn btn-line">Launch a token</Link></div>
         </section>
         <p className="mt-10 text-center font-mono text-[0.7rem] text-muted">Tokens are speculative and can lose all their value. Nothing on Bink is financial advice.</p>
       </div>
