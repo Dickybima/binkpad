@@ -1,5 +1,6 @@
 import "server-only";
 import { amount as fmt, plain, ago, isAddress, price, usd } from "./format";
+import { officialStatus } from "./official";
 import { quoteOf } from "./quotes";
 import { getFees, getQuote, getToken, listTokens, MarketError, quotePrices } from "./market";
 import { parseIntent } from "./intent";
@@ -9,6 +10,8 @@ const LISTS = {
   latest: "The newest tokens on Bink:",
   mcap: "The biggest tokens right now by market cap. I rank by size, not momentum:",
 };
+
+const caution = (t: Token) => (officialStatus(t) === "copy" ? "Careful: this uses the Bink name but it is not Bink's token. " : "");
 
 async function resolve(target: string): Promise<Token> {
   if (target === "newest" || target === "top") {
@@ -31,7 +34,7 @@ export async function answer(prompt: string, wallet: string): Promise<AgentReply
         const { token: t } = await getToken(intent.target);
         const change = t.change24h === null ? "" : `, ${t.change24h >= 0 ? "up" : "down"} ${Math.abs(t.change24h).toFixed(1)}% in 24 hours`;
         return {
-          text: `${t.name} trades at ${price(t.priceUsd)}${change}. Market cap ${usd(t.marketCapUsd)}, 24 hour volume ${usd(t.volume24hUsd)}. Launched ${ago(t.createdAt)}. Tickers are not unique, so check the contract address before acting.`,
+          text: `${caution(t)}${t.name} trades at ${price(t.priceUsd)}${change}. Market cap ${usd(t.marketCapUsd)}, 24 hour volume ${usd(t.volume24hUsd)}. Launched ${ago(t.createdAt)}. Tickers are not unique, so check the contract address before acting.`,
           tokens: [t],
         };
       }
@@ -48,7 +51,7 @@ export async function answer(prompt: string, wallet: string): Promise<AgentReply
         const size = plain(pay, quoteOf(t.quote).decimals);
         const q = await getQuote(t.address, "buy", size);
         return {
-          text: `${fmt(Number(q.amountIn))} ${t.quote} gets you about ${fmt(Number(q.amountOut))} $${t.symbol} after the ${q.feePct}% trading fee. Nothing is bought until you confirm it in your wallet.`,
+          text: `${caution(t)}${fmt(Number(q.amountIn))} ${t.quote} gets you about ${fmt(Number(q.amountOut))} $${t.symbol} after the ${q.feePct}% trading fee. Nothing is bought until you confirm it in your wallet.`,
           tokens: [t],
           link: { href: `/token/${t.address}?side=buy&amount=${size}`, label: "Review this buy" },
         };

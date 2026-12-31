@@ -6,6 +6,7 @@ import { launchpadAbi, SUPPLY } from "./launchpad";
 import { memo } from "./memo";
 import { decodeMetadata } from "./metadata";
 import { quoteAt, quoteOf, QUOTES, type QuoteSymbol } from "./quotes";
+import { officialStatus } from "./official";
 import { ChainError, quoteSwap, readContract, RevertError } from "./rpc";
 import type { Fees, Quote, Sort, Token, TokenList, TokenPage, Trade, Treasury } from "./types";
 import { poolId, priceFromSqrt } from "./uniswap";
@@ -129,8 +130,9 @@ async function findLaunch(id: string): Promise<View> {
   let address = id;
   if (!isAddress(id)) {
     const symbol = id.replace(/^\$/, "").toLowerCase();
-    // Tickers repeat, so take the most valuable match.
-    const hit = (await listTokens("mcap", WINDOW)).tokens.find((t) => t.symbol.toLowerCase() === symbol);
+    // Tickers repeat, so take Bink's own token if it matches, then the most valuable one.
+    const hits = (await listTokens("mcap", WINDOW)).tokens.filter((t) => t.symbol.toLowerCase() === symbol);
+    const hit = hits.find((t) => officialStatus(t) === "official") ?? hits[0];
     if (!hit) throw new MarketError("Token not found.", 404);
     address = hit.address;
   }

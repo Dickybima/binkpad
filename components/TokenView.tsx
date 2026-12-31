@@ -9,6 +9,8 @@ import { quoteOf } from "@/lib/quotes";
 import { poolId } from "@/lib/uniswap";
 import { useLive } from "@/lib/useLive";
 import { Chart } from "./Chart";
+import { officialStatus } from "@/lib/official";
+import { Official } from "./Official";
 import { TradePanel } from "./TradePanel";
 import { Avatar, Page, Stats } from "./ui";
 
@@ -29,7 +31,7 @@ export function TokenView({ initial, side, amount: size }: { initial: TokenPage;
         <Avatar symbol={t.symbol} image={t.image} size={70} />
         <div className="min-w-0 flex-1 basis-64">
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-            <h1 className="break-words text-3xl sm:text-4xl">{t.name}</h1><span className="font-mono text-muted">${t.symbol}</span>
+            <h1 className="break-words text-3xl sm:text-4xl">{t.name}</h1><span className="font-mono text-muted">${t.symbol}</span><Official t={t} />
           </div>
           <div className="mt-3 flex flex-wrap gap-2">
             <CopyButton value={() => t.address} className="chip font-mono">{short(t.address)}</CopyButton>
@@ -42,6 +44,7 @@ export function TokenView({ initial, side, amount: size }: { initial: TokenPage;
         </div>
         <div className="flex gap-3"><CopyButton value={() => location.href} className="btn btn-line text-xs!">Copy link</CopyButton><button onClick={share} className="btn btn-main text-xs!"><Share2 size={14} />Share on X</button></div>
       </header>
+      {officialStatus(t) === "copy" && <p role="alert" className="mt-6 rounded-md border border-down bg-down/10 px-4 py-3 text-sm">This is not Bink&apos;s token. It uses the Bink name, but the Bink wallet did not launch it.</p>}
       {t.description && <p className="mt-6 max-w-3xl whitespace-pre-line break-words text-sm leading-relaxed text-muted">{t.description}</p>}
       <div className="mt-6"><Stats items={[["Price", price(t.priceUsd)], ["Market cap", usd(t.marketCapUsd)], ["24h volume", usd(t.volume24hUsd)], ["24h change", t.change24h === null ? "n/a" : <span key="c" className={t.change24h >= 0 ? "text-up" : "text-down"}>{t.change24h >= 0 ? "+" : ""}{t.change24h.toFixed(1)}%</span>]]} /></div>
       <div className="mt-6 grid items-start gap-6 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">

@@ -2,6 +2,7 @@
 import Link from "next/link";
 import { ago, price, short, usd } from "@/lib/format";
 import type { Token } from "@/lib/types";
+import { Official } from "./Official";
 import { Avatar } from "./ui";
 
 export function TokenCard({ t }: { t: Token }) {
@@ -12,7 +13,7 @@ export function TokenCard({ t }: { t: Token }) {
         <div className="min-w-0">
           <h3 className="truncate font-body! text-base font-semibold!">{t.name}</h3>
           <p className="truncate font-mono text-xs text-muted" suppressHydrationWarning>${t.symbol} · {ago(t.createdAt)}</p>
-          <p className="truncate font-mono text-[0.7rem] leading-5 text-muted">by {short(t.creator)}</p>
+          <p className="truncate font-mono text-[0.7rem] leading-5 text-muted">by {short(t.creator)}<Official t={t} /></p>
         </div>
       </div>
       <div className="mt-auto flex items-baseline justify-between pt-3">
