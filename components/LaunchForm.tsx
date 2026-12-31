@@ -112,6 +112,7 @@ export function LaunchForm(start: { name: string; symbol: string }) {
           <section className="panel p-5">
             <label><span className="eyebrow">First buy ({quote.symbol}, optional)</span><input className="field mt-1.5" inputMode="decimal" placeholder="0" value={firstBuy} onChange={(e) => setFirstBuy(e.target.value.replace(",", ".").trim())} /></label>
             <p className={hint}>Included in the launch itself, ahead of other buyers.{quote.symbol !== "OKB" && " Needs one approval first."}{quote.symbol === "WOKB" && " Missing WOKB is wrapped from your OKB."}</p>
+            <p className="mt-4 flex justify-between border-t border-line pt-4 text-sm"><span className="text-muted">Launch cost</span><b>Free, only gas</b></p>
             {address ? <button onClick={go} disabled={busy || Boolean(next) || !LAUNCHPAD} className="btn btn-main mt-5 w-full">{!LAUNCHPAD ? "Launchpad not live yet" : busy ? "Launching…" : "Launch token"}</button> : <button onClick={signIn} className="btn btn-main mt-5 w-full">Sign in</button>}
             <p className={hint} aria-live="polite">{next || note || "Launching is final: the name, logo, links and fee cannot be edited later."}</p>
           </section>

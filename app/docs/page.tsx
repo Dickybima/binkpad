@@ -28,7 +28,7 @@ const SECTIONS: { group: string; id: string; title: string; body: React.ReactNod
     <p>Tickers are not unique. Compare the contract address before you act on any answer.</p></> },
   { group: "Using Bink", id: "tokens", title: "Tokens and pools", body: <>
     <p>The full supply of one billion tokens goes into a Uniswap v4 pool at launch, at an opening value of about 30 WOKB. Other pairs open at a fixed amount that was worth about the same, $2,700, when the launchpad was set up. There is no bonding curve and nothing to graduate from: the token trades on Uniswap from its first second, and neither the pool nor the address ever changes. GeckoTerminal usually lists a new pool within a few minutes.</p>
-    <p>Every trade pays a fee between 1% and 10%, fixed at launch. The creator gets 80% and Bink 20%. Buys and sells both pay it in the currency the token is paired with, so nobody is ever paid in the token. Quotes already include it.</p>
+    <p>Launching costs nothing but network gas, paid in {CHAIN.gas}. Bink earns only from trading. Every trade pays a fee between 1% and 10%, fixed at launch. The creator gets 80% and Bink 20%. Buys and sells both pay it in the currency the token is paired with, so nobody is ever paid in the token. Quotes already include it.</p>
     <p>The launchpad is the Uniswap v4 hook of every pool. It charges the fee on each swap and does nothing else: it cannot block a trade or change the rate.</p></> },
   { group: "Reference", id: "security", title: "Security", body: <ul>
     <li>$BINK has not launched. Any token using the name today is not ours. News comes from <a href={X_URL} className="link" target="_blank" rel="noreferrer">@binkpad_fun</a> only.</li>
