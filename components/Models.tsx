@@ -49,7 +49,7 @@ export function Models({ models }: { models: Model[] | null }) {
               <article key={m.id} className="panel min-w-0 p-5">
                 <div className="flex items-start justify-between gap-3"><h2 className="min-w-0 break-words font-body! text-base font-semibold!">{m.name}</h2><span className="chip shrink-0 font-mono text-[0.62rem]! uppercase">{m.provider}</span></div>
                 <p className="truncate font-mono text-xs text-muted">{m.id}</p>
-                <p className="mt-3 flex flex-wrap items-center gap-2 font-mono text-[0.7rem] text-muted">{m.inputs.map((i) => <span key={i} className="rounded-[3px] bg-accent/20 px-1.5 py-0.5 capitalize text-[#8ea1ff]">{i}</span>)}Context {size(m.context)} · Output {size(m.maxOutput)}</p>
+                <p className="mt-3 flex flex-wrap items-center gap-2 font-mono text-[0.7rem] text-muted">{m.inputs.map((i) => <span key={i} className="rounded-[3px] bg-accent/20 px-1.5 py-0.5 capitalize text-acid">{i}</span>)}Context {size(m.context)} · Output {size(m.maxOutput)}</p>
                 <dl className="mt-4 grid grid-cols-4 divide-x divide-line rounded-md border border-line bg-panel2 text-center">{([["Input", m.input], ["Output", m.output], ["Cache read", m.cacheRead], ["Cache write", m.cacheWrite]] as [string, number | null][]).map(([k, v]) => <div key={k} className="min-w-0 px-1 py-2.5"><dt className="truncate font-mono text-[0.58rem] uppercase tracking-wider text-muted">{k}</dt><dd className="mt-1 font-mono text-sm">{money(v)}</dd></div>)}</dl>
               </article>
             ))}

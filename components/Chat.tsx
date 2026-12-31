@@ -73,7 +73,7 @@ export function Chat({ first }: { first: string }) {
         <div aria-live="polite" className="flex flex-1 flex-col gap-6 py-10">
           <h1 className="sr-only">Chat with Bink</h1>
           {log.map((m, i) => m.me ? (
-            <p key={i} className="ml-auto max-w-[85%] whitespace-pre-wrap break-words rounded-md bg-accent px-4 py-2.5 text-[0.95rem] text-white">{m.text}</p>
+            <p key={i} className="ml-auto max-w-[85%] whitespace-pre-wrap break-words rounded-md bg-accent px-4 py-2.5 text-[0.95rem] text-bg">{m.text}</p>
           ) : (
             <div key={i} className="flex gap-3">
               <Logo size={28} className="mt-0.5 shrink-0" />

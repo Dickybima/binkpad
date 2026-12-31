@@ -2,7 +2,7 @@
 import { useState } from "react";
 import { useWallet } from "./Wallet";
 
-const COLORS = ["#ff8a3d", "#45d69b", "#ff5d73", "#4d6bff", "#e6ff4a", "#c084fc"];
+const COLORS = ["#ff8a3d", "#45d69b", "#ff5d73", "#4db8ff", "#bcff2f", "#c084fc"];
 
 export function Avatar({ symbol, image, size }: { symbol: string; image?: string; size: number }) {
   const [failed, setFailed] = useState("");

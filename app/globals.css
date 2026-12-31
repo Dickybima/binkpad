@@ -7,8 +7,8 @@
   --color-line: #29292f;
   --color-fg: #f2ecdf;
   --color-muted: #8f897c;
-  --color-accent: #4d6bff;
-  --color-acid: #e6ff4a;
+  --color-accent: #bcff2f;
+  --color-acid: #bcff2f;
   --color-up: #45d69b;
   --color-down: #ff5d73;
   --font-body: "Inter Tight Variable", system-ui, sans-serif;
@@ -33,14 +33,14 @@
   .eyebrow { font-family: var(--font-mono); font-size: 0.68rem; letter-spacing: 0.12em; text-transform: uppercase; color: var(--color-muted); }
   .btn { display: inline-flex; align-items: center; justify-content: center; gap: 0.5rem; border-radius: 6px; padding: 0.6rem 1rem; font-size: 0.9rem; font-weight: 600; white-space: nowrap; transition: transform 0.1s, box-shadow 0.1s, border-color 0.15s; }
   .btn:disabled { opacity: 0.5; }
-  .btn-main { background: var(--color-accent); color: #fff; border: 1px solid #000; box-shadow: 3px 3px 0 var(--color-acid); }
-  .btn-main:hover:not(:disabled) { transform: translate(-1px, -1px); box-shadow: 4px 4px 0 var(--color-acid); }
-  .btn-main:active:not(:disabled) { transform: translate(2px, 2px); box-shadow: 1px 1px 0 var(--color-acid); }
+  .btn-main { background: var(--color-accent); color: #0b0b0d; border: 1px solid #000; box-shadow: 3px 3px 0 #4c7300; }
+  .btn-main:hover:not(:disabled) { transform: translate(-1px, -1px); box-shadow: 4px 4px 0 #4c7300; }
+  .btn-main:active:not(:disabled) { transform: translate(2px, 2px); box-shadow: 1px 1px 0 #4c7300; }
   .btn-line { border: 1px solid var(--color-line); background: var(--color-bg); }
   .btn-line:hover:not(:disabled) { border-color: var(--color-muted); }
   .field { width: 100%; background: var(--color-panel2); border: 1px solid var(--color-line); border-radius: 6px; padding: 0.6rem 0.8rem; font-size: 0.9rem; outline: none; }
   .field::placeholder { color: var(--color-muted); }
-  .field:focus { border-color: var(--color-accent); box-shadow: 0 0 0 3px rgb(77 107 255 / 0.2); }
+  .field:focus { border-color: var(--color-accent); box-shadow: 0 0 0 3px rgb(188 255 47 / 0.2); }
   .chip { display: inline-flex; align-items: center; gap: 0.35rem; border: 1px solid var(--color-line); border-radius: 4px; padding: 0.3rem 0.55rem; font-size: 0.75rem; color: var(--color-muted); }
   a.chip:hover, button.chip:hover { color: var(--color-fg); border-color: var(--color-muted); }
   .link { text-decoration: underline; text-decoration-color: var(--color-accent); text-underline-offset: 3px; }
