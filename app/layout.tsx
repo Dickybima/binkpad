@@ -6,8 +6,12 @@ import "./globals.css";
 import type { Metadata, Viewport } from "next";
 import { Shell } from "@/components/Shell";
 import { WalletProvider } from "@/components/Wallet";
+import { SITE_URL } from "@/lib/config";
 
 export const metadata: Metadata = {
+  metadataBase: new URL(SITE_URL),
+  alternates: { canonical: "./" },
+  openGraph: { siteName: "Bink", type: "website", url: "./" },
   title: { default: "Bink: ask, trade, launch", template: "%s · Bink" },
   description: "Bink is an onchain agent and token launchpad on X Layer. Research, trade and launch tokens by chatting.",
   twitter: { card: "summary", site: "@binkpad_fun" },
