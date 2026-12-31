@@ -13,7 +13,7 @@ const IDEAS = [
   ["Trending", "What's trending on the launchpad right now?"],
   ["Fresh", "Show me the newest tokens"],
   ["My bags", "What's in my wallet?"],
-  ["Launch", "Launch a token called Moon Cat, ticker MCAT"],
+  ["Launch", "Launch a token called Binkpad, ticker BINK"],
   ["Buy", "Buy 0.5 OKB of the newest token"],
   ["Fees", "How much can I claim in creator fees?"],
 ];

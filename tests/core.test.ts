@@ -32,8 +32,8 @@ test("agent understands every prompt suggested in the interface", () => {
     ["What's trending on the launchpad right now?", { kind: "list", sort: "mcap" }],
     ["Buy 1 OKB of the top token", { kind: "quote", amount: 1, unit: "OKB", target: "top" }],
     ["Buy 0.5 OKB of the newest token", { kind: "quote", amount: 0.5, unit: "OKB", target: "newest" }],
-    ["Launch Moon Cat, ticker MCAT", { kind: "launch", name: "Moon Cat", symbol: "MCAT" }],
-    ["Launch a token called Moon Cat, ticker MCAT", { kind: "launch", name: "Moon Cat", symbol: "MCAT" }],
+    ["Launch Binkpad, ticker BINK", { kind: "launch", name: "Binkpad", symbol: "BINK" }],
+    ["Launch a token called Binkpad, ticker BINK", { kind: "launch", name: "Binkpad", symbol: "BINK" }],
     ["How much can I claim in fees?", { kind: "fees" }],
     ["What's in my wallet?", { kind: "wallet" }],
     ["Show me the newest tokens", { kind: "list", sort: "latest" }],
@@ -43,8 +43,8 @@ test("agent understands every prompt suggested in the interface", () => {
 });
 
 test("agent handles dollar buys, implicit tickers and nonsense", () => {
-  assert.deepEqual(parseIntent("Buy $20 of $MCAT"), { kind: "quote", amount: 20, unit: "USD", target: "MCAT" });
-  assert.deepEqual(parseIntent("How many $MCAT do I get for 1 OKB?"), { kind: "quote", amount: 1, unit: "OKB", target: "MCAT" });
+  assert.deepEqual(parseIntent("Buy $20 of $BINK"), { kind: "quote", amount: 20, unit: "USD", target: "BINK" });
+  assert.deepEqual(parseIntent("How many $BINK do I get for 1 OKB?"), { kind: "quote", amount: 1, unit: "OKB", target: "BINK" });
   assert.deepEqual(parseIntent("buy 2 okb of blob"), { kind: "quote", amount: 2, unit: "OKB", target: "blob" });
   assert.deepEqual(parseIntent("Sell 50% of my $DOG"), { kind: "sell", target: "DOG" });
   assert.deepEqual(parseIntent("hello"), { kind: "help" });

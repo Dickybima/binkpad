@@ -8,7 +8,7 @@ import { useLive } from "@/lib/useLive";
 import { CARD_GRID, CardSkeletons, TokenCard } from "./TokenCard";
 import { Problem, Tabs } from "./ui";
 
-const PROMPTS = ["What's trending today?", "Buy 1 OKB of the top token", "Launch Moon Cat, ticker MCAT", "How much can I claim in fees?"];
+const PROMPTS = ["What's trending today?", "Buy 1 OKB of the top token", "Launch Binkpad, ticker BINK", "How much can I claim in fees?"];
 
 export function AskBox() {
   const router = useRouter();

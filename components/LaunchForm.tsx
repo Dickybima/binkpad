@@ -72,8 +72,8 @@ export function LaunchForm(start: { name: string; symbol: string }) {
       <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
         <div className="panel grid gap-6 p-6">
           <div className="grid gap-4 sm:grid-cols-2">
-            <label><span className="eyebrow">Name</span><input className="field mt-1.5" maxLength={32} placeholder="Moon Cat" value={name} onChange={(e) => setName(e.target.value)} /></label>
-            <label><span className="eyebrow">Ticker</span><input className="field mt-1.5" maxLength={10} placeholder="MCAT" value={symbol} onChange={(e) => setSymbol(e.target.value.replace(/[^a-z0-9]/gi, "").toUpperCase())} /></label>
+            <label><span className="eyebrow">Name</span><input className="field mt-1.5" maxLength={32} placeholder="Binkpad" value={name} onChange={(e) => setName(e.target.value)} /></label>
+            <label><span className="eyebrow">Ticker</span><input className="field mt-1.5" maxLength={10} placeholder="BINK" value={symbol} onChange={(e) => setSymbol(e.target.value.replace(/[^a-z0-9]/gi, "").toUpperCase())} /></label>
           </div>
           <div>
             <span className="eyebrow">Logo</span>
