@@ -102,7 +102,7 @@ function toToken(v: View, prices: Prices): Token {
 /** The newest launches, up to WINDOW, with live prices. */
 const allLaunches = () => memo("launches", 5, loadLaunches);
 
-/** The same without Bink's test launches, for everything the public browses. */
+/** The same without the hidden launches, for everything the public browses. */
 export async function launches(): Promise<TokenList> {
   const { total, tokens } = await allLaunches();
   const shown = tokens.filter((t) => !HIDDEN_TOKENS.includes(t.address.toLowerCase()));
