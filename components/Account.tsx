@@ -75,7 +75,7 @@ export function FeesView() {
     setBusy(t.address);
     setNote("Confirm the claim in your wallet");
     try {
-      await collectFees(t.address, send);
+      await collectFees(t.address, quoteOf(t.quote), send);
       setNote(`$${t.symbol} fees are in your wallet.`);
       // The server caches chain reads for a few seconds.
       setTimeout(() => setRound((n) => n + 1), 6000);
@@ -100,7 +100,7 @@ export function FeesView() {
               <button onClick={() => claim(t)} disabled={Boolean(busy) || !t.claim} className="btn btn-main text-xs!">{busy === t.address ? "Claiming…" : "Claim"}</button>
             </div>
           ))}</div>
-          <p className="mt-4 text-xs text-muted">Amounts are your 80% share. Fees are paid in the currency each token is paired with, never in the token itself.</p>
+          <p className="mt-4 text-xs text-muted">Amounts are your 80% share. The same transaction sends Bink's 20% to its treasury. Fees are paid in the currency each token is paired with, never in the token itself.</p>
         </>
       )}
     </Page>

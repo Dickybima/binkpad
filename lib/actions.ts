@@ -1,8 +1,9 @@
-import { encodeFunctionData, formatEther, maxUint128, parseUnits, toHex, type Address, type Hex } from "viem";
+import { encodeFunctionData, formatEther, maxUint128, parseUnits, toHex, parseAbi, type Address, type Hex } from "viem";
 import { LAUNCHPAD } from "./config";
 import { launchpadAbi } from "./launchpad";
+import { MULTICALL } from "./multicall";
 import { isNative, quoteOf, type QuoteToken } from "./quotes";
-import { ChainError, quoteSwap, readContract } from "./rpc";
+import { ChainError, ethCall, quoteSwap, readContract } from "./rpc";
 import { erc20Abi, PERMIT2, permit2Abi, swapCall, wokbAbi, UNIVERSAL_ROUTER, type Side } from "./uniswap";
 
 export type Tx = { to: Address; data: Hex; value?: bigint };
@@ -84,9 +85,22 @@ export async function launchToken(p: { name: string; symbol: string; metadata: H
   return `0x${log.topics[1].slice(26)}`;
 }
 
-export function collectFees(token: Address, send: Send): Promise<Receipt> {
+const multicallAbi = parseAbi(["struct Call { address target; bool allowFailure; bytes callData; }", "function aggregate3(Call[] calls) payable"]);
+
+/**
+ * One transaction that pays the creator and sends Bink's share in the same currency to the treasury.
+ * Going through Multicall3 is safe: the launchpad pays fixed wallets whoever calls it.
+ *
+ * Both calls must succeed. Marking the second as optional would let wallets estimate just enough gas
+ * for the first and skip the other silently. If the pair cannot run, the creator still gets paid alone.
+ */
+export async function collectFees(token: Address, quote: QuoteToken, send: Send): Promise<Receipt> {
   if (!LAUNCHPAD) throw new ChainError("The launchpad is not live yet.");
-  return send({ to: LAUNCHPAD, data: encodeFunctionData({ abi: launchpadAbi, functionName: "collect", args: [token] }) });
+  const target = LAUNCHPAD;
+  const collect = encodeFunctionData({ abi: launchpadAbi, functionName: "collect", args: [token] });
+  const withdraw = encodeFunctionData({ abi: launchpadAbi, functionName: "withdrawTreasury", args: [quote.address] });
+  const both = { to: MULTICALL, data: encodeFunctionData({ abi: multicallAbi, functionName: "aggregate3", args: [[collect, withdraw].map((callData) => ({ target, allowFailure: false, callData }))] }) };
+  return send((await ethCall(both)).ok ? both : { to: target, data: collect });
 }
 
 /** Sends Bink's share in one currency to the treasury wallet, whoever calls it. */

@@ -34,7 +34,7 @@ export function TreasuryView() {
 
   return (
     <Page>
-      <PageHead eyebrow="Owner" title="Treasury">Bink&apos;s 20% of trading fees, held by the launchpad until it is withdrawn.</PageHead>
+      <PageHead eyebrow="Owner" title="Treasury">Bink&apos;s 20% of trading fees, paid out whenever a creator claims on this site. Withdraw what is left at any time.</PageHead>
       {error && !data ? <Problem>{error}</Problem> : !data ? <div className="panel h-40 animate-pulse" /> : (
         <>
           <Stats cols={3} items={[
