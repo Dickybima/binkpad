@@ -13,9 +13,10 @@ export function TokenCard({ t }: { t: Token }) {
         <div className="min-w-0">
           <h3 className="truncate font-body! text-base font-semibold!">{t.name}</h3>
           <p className="truncate font-mono text-xs text-muted" suppressHydrationWarning>${t.symbol} · {ago(t.createdAt)}</p>
-          <p className="truncate font-mono text-[0.7rem] leading-5 text-muted">by {short(t.creator)}<Official t={t} /></p>
+          <p className="truncate font-mono text-[0.7rem] leading-5 text-muted">by {short(t.creator)}</p>
         </div>
       </div>
+      <div className="mt-2 empty:hidden"><Official t={t} /></div>
       <div className="mt-auto flex items-baseline justify-between pt-3">
         <span className="eyebrow">Mcap</span><span className="font-display text-lg font-bold">{usd(t.marketCapUsd)}</span>
       </div>

@@ -5,5 +5,5 @@ import { officialStatus } from "@/lib/official";
 export function Official({ t }: { t: Token }) {
   const status = officialStatus(t);
   if (!status) return null;
-  return <span className={`ml-1.5 inline-block shrink-0 whitespace-nowrap rounded-[3px] px-1.5 py-0.5 align-middle font-mono text-[0.62rem] font-bold uppercase leading-none no-underline ${status === "official" ? "bg-acid text-bg" : "bg-down text-bg"}`}>{status === "official" ? "Official" : "Not official"}</span>;
+  return <span className={`mr-1.5 inline-block shrink-0 whitespace-nowrap rounded-[3px] px-1.5 py-0.5 align-middle font-mono text-[0.62rem] font-bold uppercase leading-none no-underline ${status === "official" ? "bg-acid text-bg" : "bg-down text-bg"}`}>{status === "official" ? "Official" : "Not official"}</span>;
 }

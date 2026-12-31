@@ -31,7 +31,7 @@ export function Leaderboard({ tokens }: { tokens: Token[] | null }) {
               {tab === "tokens" ? tokens.slice(0, 50).map((t, i) => (
                 <tr key={t.address} className="hover:bg-panel2">
                   <td className={`${td} text-muted`}>{i + 1}</td>
-                  <td className={td}><Link href={`/token/${t.address}`} className="flex items-center gap-2.5"><Avatar symbol={t.symbol} image={t.image} size={26} /><b>${t.symbol}</b><Official t={t} /><span className="max-w-44 truncate text-muted">{t.name}</span></Link></td>
+                  <td className={td}><Link href={`/token/${t.address}`} className="flex items-center gap-2.5"><Avatar symbol={t.symbol} image={t.image} size={26} /><Official t={t} /><b>${t.symbol}</b><span className="max-w-44 truncate text-muted">{t.name}</span></Link></td>
                   <td className={`${td} font-mono`}>{price(t.priceUsd)}</td>
                   <td className={`${td} font-semibold`}>{usd(t.marketCapUsd)}</td>
                   <td className={`${td} text-muted`} suppressHydrationWarning>{ago(t.createdAt)}</td>

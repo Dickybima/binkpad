@@ -58,7 +58,7 @@ function Row({ t, size }: { t: Token; size: string }) {
     <div className="panel flex min-w-0 items-center gap-3 p-3">
       <Avatar symbol={t.symbol} image={t.image} size={42} />
       <div className="min-w-0 flex-1">
-        <Link href={`/token/${t.address}`} className="block truncate font-semibold hover:underline">{t.name} <span className="font-mono text-xs font-normal text-muted">${t.symbol}</span><Official t={t} /></Link>
+        <Link href={`/token/${t.address}`} className="block truncate font-semibold hover:underline"><Official t={t} />{t.name} <span className="font-mono text-xs font-normal text-muted">${t.symbol}</span></Link>
         <p role="status" className={`mt-1 break-words font-mono text-xs ${state ? "text-acid" : "text-muted"}`}>{state || `${t.quote} pair · ${t.feePct}% fee`}</p>
       </div>
       <div className="hidden text-right sm:block"><b className="font-display">{usd(t.marketCapUsd)}</b><p className="font-mono text-[0.65rem] text-muted">MARKET CAP</p></div>
