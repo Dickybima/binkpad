@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { candles } from "../lib/candles.ts";
+import { candles, defaultView, firstShown, pan, zoom } from "../lib/candles.ts";
 import { amount, plain, price, safeUrl, units, usd } from "../lib/format.ts";
 import { decodeBalances, encodeBalances } from "../lib/multicall.ts";
 import { decodeImage, decodeMetadata, encodeMetadata } from "../lib/metadata.ts";
@@ -113,4 +113,19 @@ test("only the Bink wallet can launch the official token", () => {
   for (const [name, symbol] of [["Binkpad", "BINK"], ["Moon", "bink"], ["B.I.N.K", "X"], ["Official Bink", "OB"], ["\uFF22\uFF29\uFF2E\uFF2B", "Y"]]) assert.equal(status(name, symbol, other), "copy", name);
   assert.equal(status("Test", "TEST", OFFICIAL_WALLET), null);
   for (const name of ["Blink", "Binky", "Moon Cat"]) assert.equal(status(name, "ABC", other), null, name);
+});
+
+test("chart zoom keeps the candle under the pointer and stays in range", () => {
+  const v = defaultView(200);
+  assert.deepEqual(v, { count: 60, back: 0 });
+  assert.equal(firstShown(200, v), 140);
+  const mid = pan(200, v, 50);
+  const near = zoom(200, mid, 0.5, 0.5);
+  assert.equal(near.count, 30);
+  assert.equal(firstShown(200, mid) + 30, firstShown(200, near) + 15);
+  assert.equal(pan(200, v, -10).back, 0);
+  assert.equal(firstShown(200, pan(200, v, 9999)), 0);
+  assert.equal(zoom(200, v, 0.0001).count, 8);
+  assert.deepEqual(zoom(200, mid, 1000, 0.3), { count: 200, back: 0 });
+  assert.equal(firstShown(3, defaultView(3)), 0);
 });

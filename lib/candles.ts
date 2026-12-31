@@ -21,3 +21,18 @@ export function candles(trades: Trade[], step: number, quoteUsd: number): Candle
   }
   return out;
 }
+
+/** Part of the chart on screen: how many candle slots fit, and how many candles are hidden to the right. */
+export type View = { count: number; back: number };
+const MIN_SLOTS = 8, MAX_SLOTS = 120;
+const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
+
+export const defaultView = (total: number): View => ({ count: clamp(total, 24, 60), back: 0 });
+export const firstShown = (total: number, v: View) => Math.max(0, Math.round(total - v.count - v.back));
+export const pan = (total: number, v: View, by: number): View => ({ ...v, back: clamp(v.back + by, 0, Math.max(0, total - v.count)) });
+
+/** Shows `factor` times as many candles, keeping the one at `at` (0 = left edge, 1 = right edge) in place. */
+export function zoom(total: number, v: View, factor: number, at = 1): View {
+  const count = clamp(v.count * factor, MIN_SLOTS, Math.max(MAX_SLOTS, total));
+  return pan(total, { count, back: v.back }, (v.count - count) * (1 - at));
+}
