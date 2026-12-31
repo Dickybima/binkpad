@@ -25,16 +25,16 @@ const SECTIONS: { group: string; id: string; title: string; body: React.ReactNod
     <Table head={["Setting", "Value"]} rows={[["Network", CHAIN.name], ["Chain ID", String(CHAIN.id)], ["Gas token", CHAIN.gas], ["RPC", <code key="r">{CHAIN.rpc}</code>]]} /></> },
   { group: "Using Bink", id: "agent", title: "The agent", body: <>
     <p>The agent recognises a fixed set of requests and answers them from market data. It never sends a transaction itself. It is not a language model, so it will say so when a question is outside its range.</p>
-    <Table head={["Request", "Example"]} rows={[["Lists", "“Show the tokens closest to graduating”"], ["Research", "“How is $BLOB doing?”"], ["Trades", "“Buy $20 of $BLOB”, “Sell my $BLOB”"], ["Launch prep", "“Launch Moon Cat, ticker MCAT”"], ["Fees", "“How much can I claim in fees?”"]]} />
+    <Table head={["Request", "Example"]} rows={[["Lists", "“Show the newest tokens”"], ["Research", "“How is $BLOB doing?”"], ["Trades", "“Buy $20 of $BLOB”, “Sell my $BLOB”"], ["Launch prep", "“Launch Moon Cat, ticker MCAT”"], ["Fees", "“How much can I claim in fees?”"]]} />
     <p>Tickers are not unique. Compare the contract address before you act on any answer.</p></> },
-  { group: "Using Bink", id: "tokens", title: "Tokens and graduation", body: <>
-    <p>The full supply of one billion tokens goes into a Uniswap v4 pool at launch, at an opening value of about 30 OKB. Graduation is a price level inside that pool: progress runs from 0% at the opening price to 100% at a value of about 800 OKB, and crossing it changes neither the pool nor the address.</p>
+  { group: "Using Bink", id: "tokens", title: "Tokens and pools", body: <>
+    <p>The full supply of one billion tokens goes into a Uniswap v4 pool at launch, at an opening value of about 30 OKB. There is no bonding curve and nothing to graduate from: the token trades on Uniswap from its first second, and neither the pool nor the address ever changes. GeckoTerminal usually lists a new pool within a few minutes.</p>
     <p>Every trade pays a fee between 1% and 10%, fixed at launch. The creator gets 80% and Bink 20%. Quotes already include it. Because the pool has no hooks, any Uniswap v4 router can trade it.</p></> },
   { group: "Using Bink", id: "club", title: "Club", body: <p>Club will be open to wallets holding at least 1,000,000 $BINK. The token has not launched. See the <Link href="/club" className="link">Club page</Link> for its status.</p> },
   { group: "Developers", id: "api", title: "Market API", body: <>
     <p>Read only JSON over HTTPS. No key needed. Errors come back as <code>{`{"error":"message"}`}</code> with a matching status code.</p>
     <Table head={["Endpoint", "Returns"]} rows={[
-      [<code key="1">GET /api/v1/token-launches</code>, "Tokens. Query: sort (latest, mcap, graduating, graduated), limit 1 to 100, offset 0 to 300, q."],
+      [<code key="1">GET /api/v1/token-launches</code>, "Tokens. Query: sort (latest, mcap), limit 1 to 100, offset 0 to 300, q."],
       [<code key="2">GET /api/v1/tokens/{"{address or ticker}"}</code>, "One token with its recent trades."],
       [<code key="3">GET /api/v1/quote</code>, "A quote. Query: token (address), side (buy, sell), amount."],
       [<code key="4">GET /api/v1/token-launches/{"{wallet}"}/fees</code>, "Claimable creator fees for a wallet."],

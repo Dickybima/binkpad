@@ -2,7 +2,7 @@ import "server-only";
 import { formatEther, parseEther, zeroAddress, type Address } from "viem";
 import { LAUNCHPAD } from "./config";
 import { isAddress } from "./format";
-import { launchpadAbi, progress, SUPPLY } from "./launchpad";
+import { launchpadAbi, SUPPLY } from "./launchpad";
 import { memo } from "./memo";
 import { decodeMetadata } from "./metadata";
 import { ChainError, quoteSwap, readContract, RevertError } from "./rpc";
@@ -60,7 +60,6 @@ type View = { token: Address; creator: Address; feeRecipient: Address; createdAt
 
 function toToken(v: View, usd: number | null): Token {
   const price = priceFromSqrt(v.sqrtPriceX96);
-  const done = progress(price);
   return {
     address: v.token,
     name: v.name,
@@ -74,8 +73,6 @@ function toToken(v: View, usd: number | null): Token {
     priceUsd: usd && price * usd,
     marketCapUsd: usd && price * SUPPLY * usd,
     marketCapOkb: price * SUPPLY,
-    progress: done,
-    graduated: done >= 100,
   };
 }
 
@@ -97,8 +94,6 @@ export async function listTokens(sort: Sort, limit = 50, offset = 0, q = ""): Pr
   const needle = q.toLowerCase().replace(/^\$/, "");
   let list = needle ? tokens.filter((t) => [t.name, t.symbol, t.address].some((v) => v.toLowerCase().includes(needle))) : tokens;
   if (sort === "mcap") list = [...list].sort((a, b) => b.price - a.price);
-  if (sort === "graduated") list = list.filter((t) => t.graduated);
-  if (sort === "graduating") list = list.filter((t) => !t.graduated && t.progress > 0).sort((a, b) => b.progress - a.progress);
   return { total: sort === "latest" && !needle ? Math.min(total, WINDOW) : list.length, tokens: list.slice(offset, offset + limit) };
 }
 

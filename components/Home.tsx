@@ -35,7 +35,7 @@ export function Discover({ initial }: { initial: TokenList | null }) {
     <section className="mt-12">
       <div className="mb-5 flex flex-wrap items-end justify-between gap-4">
         <div><h2 className="text-3xl">Discover</h2><p className="mt-1 text-sm text-muted">Live from the launchpad, updated every few seconds.</p></div>
-        <Tabs label="Order" value={sort} onChange={setSort} options={[["latest", "Fresh"], ["graduating", "Graduating"], ["mcap", "Biggest"]]} />
+        <Tabs label="Order" value={sort} onChange={setSort} options={[["latest", "Fresh"], ["mcap", "Biggest"]]} />
       </div>
       {error && !data ? <Problem>{error}</Problem> : data && !data.tokens.length ? <Problem>No tokens here yet. <Link href="/launch" className="link text-fg">Launch the first one</Link>.</Problem> : (
         <div className={CARD_GRID}>{data ? data.tokens.map((t) => <TokenCard key={t.address} t={t} />) : <CardSkeletons n={8} />}</div>

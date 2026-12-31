@@ -3,10 +3,11 @@ import { Check, Copy, ExternalLink, Share2 } from "lucide-react";
 import { useState } from "react";
 import { ago, amount, price, short, usd } from "@/lib/format";
 import type { TokenDetail, TokenPage, Trade } from "@/lib/types";
+import { poolId } from "@/lib/uniswap";
 import { useLive } from "@/lib/useLive";
 import { Chart } from "./Chart";
 import { TradePanel } from "./TradePanel";
-import { Avatar, Page, Progress, Stats } from "./ui";
+import { Avatar, Page, Stats } from "./ui";
 
 const SOCIAL = { twitter: "X", telegram: "Telegram", discord: "Discord", website: "Website", farcaster: "Farcaster" };
 
@@ -26,13 +27,13 @@ export function TokenView({ initial, side, amount: size }: { initial: TokenPage;
         <div className="min-w-0 flex-1 basis-64">
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
             <h1 className="break-words text-3xl sm:text-4xl">{t.name}</h1><span className="font-mono text-muted">${t.symbol}</span>
-            {t.graduated && <span className="rounded-[3px] bg-up/15 px-2 py-0.5 font-mono text-[0.65rem] tracking-wider text-up">GRADUATED</span>}
           </div>
           <div className="mt-3 flex flex-wrap gap-2">
             <CopyButton value={() => t.address} className="chip font-mono">{short(t.address)}</CopyButton>
             <span className="chip">X Layer</span>
             <span className="chip" suppressHydrationWarning>Launched {ago(t.createdAt)}</span>
             <span className="chip font-mono">by {short(t.creator)}</span>
+            <a href={`https://www.geckoterminal.com/x-layer/pools/${poolId(t.address, Math.round(t.feePct * 10_000))}`} target="_blank" rel="noreferrer" className="chip"><ExternalLink size={12} />GeckoTerminal</a>
             {Object.entries(t.socials).map(([k, url]) => <a key={k} href={url} target="_blank" rel="noreferrer nofollow ugc" className="chip"><ExternalLink size={12} />{SOCIAL[k as keyof typeof SOCIAL]}</a>)}
           </div>
         </div>
@@ -44,11 +45,6 @@ export function TokenView({ initial, side, amount: size }: { initial: TokenPage;
         <div className="grid min-w-0 gap-6 max-lg:contents"><div className="min-w-0"><Chart token={t} trades={trades} /></div><div className="min-w-0 max-lg:order-last"><Trades t={t} trades={trades} ready={(data ?? initial).tradesReady} /></div></div>
         <div className="grid min-w-0 gap-6">
           <TradePanel t={t} startSide={side} startAmount={size} />
-          <section className="panel p-5">
-            <div className="mb-3 flex items-center justify-between"><h2 className="eyebrow font-normal!">Graduation</h2><span className="font-mono text-sm">{t.progress.toFixed(1)}%</span></div>
-            <Progress value={t.progress} tone="up" />
-            <p className="mt-3 text-xs leading-relaxed text-muted">{t.graduated ? "Past the line. It trades in the same pool it launched in." : "Graduation is a price milestone in the pool. Reaching it moves nothing."}</p>
-          </section>
           <dl className="panel divide-y divide-line text-sm">
             {[["Supply", "1.00B"], ["Trading fee", `${t.feePct}%`], ["Paired with", "OKB"], ["Liquidity", "Locked for good"], ["Fees go to", short(t.feeRecipient)], ["Token", short(t.address)]].map(([k, v]) => <div key={k} className="flex justify-between px-5 py-3"><dt className="text-muted">{k}</dt><dd className={v.startsWith("0x") ? "font-mono text-xs" : ""}>{v}</dd></div>)}
           </dl>

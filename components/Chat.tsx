@@ -2,7 +2,7 @@
 import { ArrowUp } from "lucide-react";
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { usd } from "@/lib/format";
+import { price, usd } from "@/lib/format";
 import type { AgentReply } from "@/lib/types";
 import { getJson } from "@/lib/useLive";
 import { Logo } from "./Logo";
@@ -11,7 +11,7 @@ import { useWallet } from "./Wallet";
 
 const IDEAS = [
   ["Trending", "What's trending on the launchpad right now?"],
-  ["Graduating", "Show the tokens closest to graduating"],
+  ["Fresh", "Show me the newest tokens"],
   ["My bags", "What's in my wallet?"],
   ["Launch", "Launch a token called Moon Cat, ticker MCAT"],
   ["Buy", "Buy 0.5 OKB of the newest token"],
@@ -85,7 +85,7 @@ export function Chat({ first }: { first: string }) {
                       <Link key={t.address} href={`/token/${t.address}`} className="panel flex min-w-0 items-center gap-3 p-3 hover:border-muted">
                         <Avatar symbol={t.symbol} image={t.image} size={34} />
                         <span className="min-w-0 flex-1 truncate font-semibold">{t.name} <span className="font-mono text-xs font-normal text-muted">${t.symbol}</span></span>
-                        <span className="text-right"><b className="font-display">{usd(t.marketCapUsd)}</b><span className="block font-mono text-[0.65rem] text-muted">{t.graduated ? "GRADUATED" : `${t.progress.toFixed(1)}%`}</span></span>
+                        <span className="text-right"><b className="font-display">{usd(t.marketCapUsd)}</b><span className="block font-mono text-[0.65rem] text-muted">{price(t.priceUsd)}</span></span>
                       </Link>
                     ))}
                   </div>

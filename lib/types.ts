@@ -17,8 +17,6 @@ export type Token = {
   priceUsd: number | null;
   marketCapUsd: number | null;
   marketCapOkb: number;
-  progress: number;
-  graduated: boolean;
 };
 
 export type TokenDetail = Token & {
@@ -33,7 +31,7 @@ export type TokenDetail = Token & {
 export type Trade = { side: "buy" | "sell"; trader: string; okb: number; tokens: number; timestamp: number; txHash: string };
 export type TokenPage = { token: TokenDetail; trades: Trade[]; tradesReady: boolean };
 
-export type Sort = "latest" | "mcap" | "graduating" | "graduated";
+export type Sort = "latest" | "mcap";
 export type TokenList = { total: number; tokens: Token[] };
 export type Quote = { side: "buy" | "sell"; amountIn: string; amountOut: string; feePct: number };
 export type Fees = { totalOkb: number; totalUsd: number | null; tokens: (Token & { claimOkb: number; claimTokens: number })[] };

@@ -5,7 +5,7 @@ import { readFileSync } from "node:fs";
 import { after, before, test } from "node:test";
 import { createPublicClient, createWalletClient, encodeAbiParameters, http, keccak256, parseAbi, parseEther, toHex, zeroAddress, type Address, type Hex } from "viem";
 import { mnemonicToAccount } from "viem/accounts";
-import { launchpadAbi, progress } from "../../lib/launchpad.ts";
+import { launchpadAbi } from "../../lib/launchpad.ts";
 import { erc20Abi, PERMIT2, permit2Abi, POOL_MANAGER, poolId, priceFromSqrt, quoteCall, readQuote, swapCall, UNIVERSAL_ROUTER } from "../../lib/uniswap.ts";
 
 const PORT = Number(process.env.PORT ?? 8599);
@@ -76,7 +76,6 @@ test("a launch puts the whole supply in a v4 pool at the opening price", async (
   const v = (await read("get", [token])) as { sqrtPriceX96: bigint; name: string };
   const fdv = priceFromSqrt(v.sqrtPriceX96) * 1e9;
   assert.ok(fdv > 29.9 && fdv < 30.3, `opening value ${fdv}`);
-  assert.equal(progress(priceFromSqrt(v.sqrtPriceX96)) < 0.01, true);
   assert.equal(await read("poolIdOf", [token]), poolId(token, 10_000));
 });
 

@@ -5,7 +5,6 @@ import { price, safeUrl, units, usd } from "../lib/format.ts";
 import { decodeBalances, encodeBalances } from "../lib/multicall.ts";
 import { decodeImage, decodeMetadata, encodeMetadata } from "../lib/metadata.ts";
 import { memo } from "../lib/memo.ts";
-import { progress } from "../lib/launchpad.ts";
 import { readQuote } from "../lib/uniswap.ts";
 import { parseIntent } from "../lib/intent.ts";
 
@@ -37,7 +36,7 @@ test("agent understands every prompt suggested in the interface", () => {
     ["Launch a token called Moon Cat, ticker MCAT", { kind: "launch", name: "Moon Cat", symbol: "MCAT" }],
     ["How much can I claim in fees?", { kind: "fees" }],
     ["What's in my wallet?", { kind: "wallet" }],
-    ["Show the tokens closest to graduating", { kind: "list", sort: "graduating" }],
+    ["Show me the newest tokens", { kind: "list", sort: "latest" }],
     ["How is $BLOB doing?", { kind: "token", target: "BLOB" }],
   ];
   for (const [prompt, want] of cases) assert.deepEqual(parseIntent(prompt), want, prompt);
@@ -77,13 +76,6 @@ test("metadata round trips, and hostile metadata is neutralised", () => {
   assert.equal(decodeImage("data:image/svg+xml;base64,AAAA"), null);
   assert.equal(decodeImage("https://a.test/x.png"), null);
   assert.equal(decodeImage(m.image)?.type, "image/webp");
-});
-
-test("graduation progress runs from the opening price to the line", () => {
-  assert.equal(progress(1.0001 ** -173_200), 0);
-  assert.equal(progress(1.0001 ** -140_400), 100);
-  assert.equal(progress(0), 0);
-  assert.equal(progress(1), 100);
 });
 
 test("only the router's own too-little-received error is read as a quote", () => {

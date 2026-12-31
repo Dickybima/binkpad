@@ -7,8 +7,6 @@ import type { AgentReply, Token } from "./types";
 const LISTS = {
   latest: "The newest tokens on Bink:",
   mcap: "The biggest tokens right now by market cap. I rank by size, not momentum:",
-  graduating: "Closest to the graduation line:",
-  graduated: "Tokens past the graduation line:",
 };
 
 async function resolve(target: string): Promise<Token> {
@@ -78,7 +76,7 @@ export async function answer(prompt: string, wallet: string): Promise<AgentReply
         return { text: `Choose how much $${t.symbol} to sell on its page. You will see the exact OKB you get before anything is sent.`, tokens: [t], link: { href: `/token/${t.address}?side=sell`, label: `Sell $${t.symbol}` } };
       }
       default:
-        return { text: "I can list new, big or graduating tokens, look up a ticker or address, prepare a buy in OKB or dollars, prepare a sale, start a launch form, and check creator fees. Try “How is $BLOB doing?”" };
+        return { text: "I can list new or big tokens, look up a ticker or address, prepare a buy in OKB or dollars, prepare a sale, start a launch form, and check creator fees. Try “How is $BLOB doing?”" };
     }
   } catch (e) {
     if (e instanceof MarketError) return { text: e.status === 404 ? "I could not find that token. Try its contract address." : e.message };

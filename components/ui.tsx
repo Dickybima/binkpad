@@ -21,21 +21,6 @@ export function Avatar({ symbol, image, size }: { symbol: string; image?: string
   );
 }
 
-export function Progress({ value, tone = "acid", label = "Progress to graduation" }: { value: number; tone?: "acid" | "up"; label?: string }) {
-  return (
-    <div role="progressbar" aria-label={label} aria-valuenow={Math.round(value)} aria-valuemin={0} aria-valuemax={100} className="flex gap-[3px]">
-      {Array.from({ length: 20 }, (_, i) => {
-        const fill = Math.min(1, Math.max(0, value / 5 - i));
-        return (
-          <span key={i} className="h-2 flex-1 bg-panel2">
-            <span className={`block h-full ${tone === "up" ? "bg-up" : "bg-acid"}`} style={{ opacity: fill === 0 ? 0 : 0.4 + fill * 0.6 }} />
-          </span>
-        );
-      })}
-    </div>
-  );
-}
-
 export function Tabs<T extends string>({ value, onChange, options, label }: { value: T; onChange: (v: T) => void; options: [T, string][]; label: string }) {
   return (
     <div role="group" aria-label={label} className="panel inline-flex max-w-full gap-0.5 overflow-x-auto p-1 [scrollbar-width:none]">

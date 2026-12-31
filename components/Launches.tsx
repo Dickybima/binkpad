@@ -35,7 +35,7 @@ export function Launches({ initial }: { initial: TokenList | null }) {
           <input type="search" value={text} onChange={(e) => setText(e.target.value)} maxLength={64} placeholder="Search name, $ticker or address" className="field pl-9!" />
         </label>
       }>{total ? `${count(total)} tokens, priced live from X Layer.` : "Priced live from X Layer."}</PageHead>
-      <Tabs label="Order" value={sort} onChange={(s) => { setSort(s); setPage(0); }} options={[["latest", "Latest"], ["mcap", "Market cap"], ["graduating", "Graduating"], ["graduated", "Graduated"]]} />
+      <Tabs label="Order" value={sort} onChange={(s) => { setSort(s); setPage(0); }} options={[["latest", "Latest"], ["mcap", "Market cap"]]} />
       <div className="mt-6">
         {error && !data ? <Problem>{error}</Problem> : data && !data.tokens.length ? <Problem>{q ? "No tokens match. Try a different name or paste the contract address." : "Nothing here yet."}</Problem> : (
           <div className={CARD_GRID}>{data ? data.tokens.map((t) => <TokenCard key={t.address} t={t} />) : <CardSkeletons n={12} />}</div>

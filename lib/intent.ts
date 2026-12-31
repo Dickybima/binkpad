@@ -1,5 +1,5 @@
 export type Intent =
-  | { kind: "list"; sort: "latest" | "mcap" | "graduating" | "graduated" }
+  | { kind: "list"; sort: "latest" | "mcap" }
   | { kind: "quote"; amount: number; unit: "OKB" | "USD"; target: string }
   | { kind: "launch"; name: string; symbol: string }
   | { kind: "token"; target: string }
@@ -49,8 +49,6 @@ export function parseIntent(input: string): Intent {
   const exact = text.match(ADDRESS)?.[0] ?? text.match(TICKER)?.[1];
   if (exact) return { kind: "token", target: exact };
 
-  if (/\bgraduated\b/i.test(text)) return { kind: "list", sort: "graduated" };
-  if (/\bgraduat/i.test(text)) return { kind: "list", sort: "graduating" };
   if (/\b(new|newest|latest|fresh|recent|launched)\b/i.test(text)) return { kind: "list", sort: "latest" };
   if (/\b(trending|top|biggest|largest|hot|market cap)\b/i.test(text)) return { kind: "list", sort: "mcap" };
   return { kind: "help" };

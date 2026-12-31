@@ -1,12 +1,12 @@
 "use client";
 import Link from "next/link";
-import { ago, short, usd } from "@/lib/format";
+import { ago, price, short, usd } from "@/lib/format";
 import type { Token } from "@/lib/types";
-import { Avatar, Progress } from "./ui";
+import { Avatar } from "./ui";
 
 export function TokenCard({ t }: { t: Token }) {
   return (
-    <Link href={`/token/${t.address}`} className="panel flex min-h-44 min-w-0 flex-col p-4 transition hover:-translate-y-0.5 hover:border-muted">
+    <Link href={`/token/${t.address}`} className="panel flex min-h-40 min-w-0 flex-col p-4 transition hover:-translate-y-0.5 hover:border-muted">
       <div className="flex gap-3">
         <Avatar symbol={t.symbol} image={t.image} size={52} />
         <div className="min-w-0">
@@ -18,11 +18,10 @@ export function TokenCard({ t }: { t: Token }) {
       <div className="mt-auto flex items-baseline justify-between pt-3">
         <span className="eyebrow">Mcap</span><span className="font-display text-lg font-bold">{usd(t.marketCapUsd)}</span>
       </div>
-      <div className="mt-2"><Progress value={t.progress} /></div>
-      <p className="mt-2 text-right font-mono text-[0.65rem] text-muted">{t.graduated ? "GRADUATED" : `${t.progress.toFixed(1)}% THERE`}</p>
+      <p className="mt-1 flex justify-between font-mono text-[0.7rem] text-muted"><span>{price(t.priceUsd)}</span><span>{t.feePct}% fee</span></p>
     </Link>
   );
 }
 
-export const CardSkeletons = ({ n }: { n: number }) => Array.from({ length: n }, (_, i) => <div key={i} className="panel min-h-44 animate-pulse" />);
+export const CardSkeletons = ({ n }: { n: number }) => Array.from({ length: n }, (_, i) => <div key={i} className="panel min-h-40 animate-pulse" />);
 export const CARD_GRID = "grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4";

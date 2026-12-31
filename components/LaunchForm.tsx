@@ -9,7 +9,7 @@ import { FEES } from "@/lib/launchpad";
 import { shrinkLogo } from "@/lib/logoFile";
 import { encodeMetadata, type SOCIAL_KEYS } from "@/lib/metadata";
 import { isAddress, safeUrl } from "@/lib/format";
-import { Avatar, Note, Page, PageHead, Progress } from "./ui";
+import { Avatar, Note, Page, PageHead } from "./ui";
 import { useWallet } from "./Wallet";
 
 const SOCIALS: [(typeof SOCIAL_KEYS)[number], string][] = [["twitter", "X profile URL"], ["telegram", "Telegram URL"], ["website", "Website URL"], ["discord", "Discord URL"], ["farcaster", "Farcaster URL"]];
@@ -100,8 +100,7 @@ export function LaunchForm(start: { name: string; symbol: string }) {
           <section className="panel p-5">
             <h2 className="eyebrow font-normal!">Preview</h2>
             <div className="mt-2 flex items-center gap-3"><Avatar symbol={symbol || "?"} image={logo?.url} size={56} /><div className="min-w-0"><p className="truncate font-semibold">{name || "Token name"}</p><p className="text-sm text-muted">${symbol || "TICKER"}</p></div></div>
-            <div className="mt-4"><Progress value={0} /></div>
-            <p className="mt-2 flex justify-between text-xs text-muted"><span>{fee}% fee</span><span>0% to graduation</span></p>
+            <p className="mt-4 flex justify-between text-xs text-muted"><span>{fee}% fee</span><span>Opens at about 30 OKB</span></p>
           </section>
           <section className="panel p-5">
             <label><span className="eyebrow">First buy (OKB, optional)</span><input className="field mt-1.5" inputMode="decimal" placeholder="0" value={firstBuy} onChange={(e) => setFirstBuy(e.target.value.replace(",", ".").trim())} /></label>

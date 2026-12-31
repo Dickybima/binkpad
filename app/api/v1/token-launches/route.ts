@@ -3,7 +3,7 @@ import { respond } from "@/lib/http";
 import { listTokens, MarketError, WINDOW } from "@/lib/market";
 import type { Sort } from "@/lib/types";
 
-const SORTS = ["latest", "mcap", "graduating", "graduated"];
+const SORTS = ["latest", "mcap"];
 
 export function GET(req: NextRequest) {
   const p = req.nextUrl.searchParams;

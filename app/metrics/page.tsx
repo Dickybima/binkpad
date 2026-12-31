@@ -28,7 +28,7 @@ export default async function Metrics() {
       <PageHead eyebrow="Metrics" title="Launchpad activity">Read live from the Bink contract on X Layer. Rankings cover the 300 newest launches.</PageHead>
       <Stats items={[
         ["Tokens launched", count(stats.total)],
-        ["Graduated", count(top.filter((t) => t.graduated).length)],
+        ["Average market cap", top.length ? `${amount(top.reduce((n, t) => n + t.marketCapOkb, 0) / top.length)} OKB` : "n/a"],
         ["Launched last hour", count(latest.filter((t) => t.createdAt > Date.now() / 1000 - 3600).length)],
         ["OKB price", usd(stats.okbUsd)],
         ["Combined market cap", `${amount(top.reduce((n, t) => n + t.marketCapOkb, 0))} OKB`],

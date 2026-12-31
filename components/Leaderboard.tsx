@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
 import { useMemo, useState } from "react";
-import { amount, price, short, usd } from "@/lib/format";
+import { ago, amount, price, short, usd } from "@/lib/format";
 import type { Token } from "@/lib/types";
 import { Avatar, Page, PageHead, Problem, Tabs } from "./ui";
 
@@ -23,7 +23,7 @@ export function Leaderboard({ tokens }: { tokens: Token[] | null }) {
         <div className="panel overflow-x-auto">
           <table className="w-full min-w-[44rem] text-sm">
             <thead className="border-b border-line text-xs text-muted">
-              {tab === "tokens" ? <tr>{["#", "Token", "Price", "Market cap", "Graduation", "Creator"].map((h) => <th key={h} className={th}>{h}</th>)}</tr>
+              {tab === "tokens" ? <tr>{["#", "Token", "Price", "Market cap", "Launched", "Creator"].map((h) => <th key={h} className={th}>{h}</th>)}</tr>
                 : <tr>{["#", "Creator", "Combined market cap", "Tokens", "Largest"].map((h) => <th key={h} className={th}>{h}</th>)}</tr>}
             </thead>
             <tbody className="divide-y divide-line">
@@ -33,7 +33,7 @@ export function Leaderboard({ tokens }: { tokens: Token[] | null }) {
                   <td className={td}><Link href={`/token/${t.address}`} className="flex items-center gap-2.5"><Avatar symbol={t.symbol} image={t.image} size={26} /><b>${t.symbol}</b><span className="max-w-44 truncate text-muted">{t.name}</span></Link></td>
                   <td className={`${td} font-mono`}>{price(t.priceUsd)}</td>
                   <td className={`${td} font-semibold`}>{usd(t.marketCapUsd)}</td>
-                  <td className={`${td} ${t.graduated ? "text-up" : "text-muted"}`}>{t.graduated ? "Graduated" : `${Math.round(t.progress)}%`}</td>
+                  <td className={`${td} text-muted`} suppressHydrationWarning>{ago(t.createdAt)}</td>
                   <td className={`${td} font-mono text-xs text-muted`}>{short(t.creator)}</td>
                 </tr>
               )) : creators.map((c, i) => (
