@@ -1,3 +1,6 @@
+/** The plain word named in a trade without a $: "buy bink", "swap 1 OKB to bink". */
+const spent = (text: string) => text.match(/\b(?:to|into|for|buy|swap|trade|exchange|convert)\s+(?:the\s+|my\s+)?(?!(?:w?okb|usd[tcge]?|dollars?|to|into|for|the|my|a|an|some|token|coin)\b)([a-z][a-z0-9]{0,31})\b/i)?.[1] ?? "";
+
 export type Intent =
   | { kind: "list"; sort: "latest" | "mcap" }
   | { kind: "quote"; amount: number; unit: "OKB" | "USD"; target: string }
@@ -25,6 +28,7 @@ const ASK_FIRST = "(?:请|帮我|给我|我想要?|我要|现在|来)*\\s*";
 const ZH_WORDS: [RegExp, string][] = [
   [/我的\s*(钱包|余额|持仓|资产)|钱包里/g, " my wallet "],
   [/卖出|卖掉|出售|卖/g, " sell "],
+  [/[换兑]成?/g, " swap to "],
   [/手续费|领取|收益|收入/g, " fees "],
   [/最新|最近|新币|新代币|刚发行/g, " newest "],
   [/热门|热点|最火|最大|最高|市值|排行/g, " top "],
@@ -41,9 +45,9 @@ function fromChinese(text: string): Intent | string {
     return { kind: "launch", name, symbol: symbol.toUpperCase().slice(0, 10) };
   }
   const plain = ZH_WORDS.reduce((t, [zh, en]) => t.replace(zh, en), text);
-  if (/买|购/.test(text)) {
+  if (/买|购|换|兑/.test(text) && !/[换兑]\s*成?\s*(?:w?okb|usd|美)/i.test(text)) {
     const size = text.match(/(\$)?(\d+(?:\.\d+)?)\s*(okb|usd[tcge]?|美元|美金|刀)?/i);
-    const pick = target(plain) || (plain.match(/(?:的|买入?|购买)\s*([a-z][a-z0-9]{0,31})\b(?!.*[a-z])/i)?.[1] ?? "");
+    const pick = target(plain) || (plain.match(/(?:的|买入?|购买|[换兑]成?)\s*([a-z][a-z0-9]{0,31})\b(?!.*[a-z])/i)?.[1] ?? spent(plain));
     if (size && Number(size[2]) > 0) return { kind: "quote", amount: Number(size[2]), unit: size[1] || /usd|美|刀/i.test(size[3] ?? "") ? "USD" : "OKB", target: pick };
   }
   const sell = /\bsell\b/.test(plain) && !target(plain) && plain.match(/\b(?!sell\b)([a-z][a-z0-9]{0,31})\b/i);
@@ -51,7 +55,8 @@ function fromChinese(text: string): Intent | string {
 }
 
 export function parseIntent(input: string): Intent {
-  let text = input.trim();
+  // "10$" means the same as "$10". A $ in front of a letter starts a ticker instead.
+  let text = input.trim().replace(/(?<![\w$.])(\d+(?:\.\d+)?)\s?\$(?![a-z\d])/gi, "\$$$1");
   if (HAN.test(text)) {
     const read = fromChinese(text);
     if (typeof read !== "string") return read;
@@ -70,11 +75,15 @@ export function parseIntent(input: string): Intent {
     return { kind: "launch", name, symbol: symbol.toUpperCase().slice(0, 10) };
   }
 
-  const buy = text.match(/\b(?:buy|quote|for)\s+(\$)?(\d+(?:\.\d+)?)\s*(okb|usd[tcge]?|dollars?)?/i);
-  if (buy && /\b(buy|quote|how many)\b/i.test(text)) {
+  // Swapping into money is a sale; swapping anything else is a purchase.
+  const swap = /\b(swap|trade|exchange|convert)\b/i.test(text);
+  if (swap && /\b(?:to|for|into)\s+(?:w?okb|usd[tcge]?|dollars?)\b/i.test(text)) return { kind: "sell", target: target(text) || spent(text) };
+
+  const buy = text.replace(ADDRESS, " ").match(/(?<![\w$.])(\$)?(\d+(?:\.\d+)?)\s*(w?okb|usd[tcge]?|dollars?)?(?![\w.]*\w)/i);
+  if (buy && (swap || /\b(buy|quote|how many)\b/i.test(text))) {
     const amount = Number(buy[2]);
     const unit = buy[1] || /usd|dollar/i.test(buy[3] ?? "") ? "USD" : "OKB";
-    if (amount > 0) return { kind: "quote", amount, unit, target: target(text) };
+    if (amount > 0) return { kind: "quote", amount, unit, target: target(text) || spent(text) };
   }
 
   if (/\bsell\b/i.test(text)) return { kind: "sell", target: target(text) };

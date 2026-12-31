@@ -184,3 +184,12 @@ test("every message and chat reply in lib has a Chinese version, with the same v
   }
   assert.deepEqual(missing, []);
 });
+
+test("swap requests read the amount as written, and 10$ is never 10 OKB", () => {
+  const buy = (amount: number, unit: "OKB" | "USD") => ({ kind: "quote", amount, unit, target: "bink" });
+  for (const q of ["swap $bink 10$", "swap 10$ to $bink", "swap $10 to bink", "buy $bink 10$", "buy 10$ of $bink", "buy 10 $ of $bink", "buy 10$ $bink", "buy bink 10$", "buy bink for 10 usdt", "swap 10 usdt for bink", "买 $bink 10$", "用10$买bink", "用 10 美元换 bink"]) assert.deepEqual(parseIntent(q), buy(10, "USD"), q);
+  for (const q of ["swap 1.5 okb to bink", "swap 1.5 WOKB into $bink", "buy 1.5 okb of $bink", "用 1.5 OKB 换成 $bink"]) assert.deepEqual(parseIntent(q), buy(1.5, "OKB"), q);
+  for (const q of ["swap $bink to okb", "swap 100 $bink to usdt", "swap my bink to okb", "sell $bink"]) assert.deepEqual(parseIntent(q), { kind: "sell", target: "bink" }, q);
+  assert.equal(parseIntent("buy $10 of 0x1111111111111111111111111111111111111111").kind, "quote");
+  assert.deepEqual(parseIntent("把 $bink 换成 OKB"), { kind: "sell", target: "bink" });
+});
