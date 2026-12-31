@@ -18,6 +18,7 @@ export const HIDDEN_TOKENS = [
   "0xEa9B26f0d3FC27b52D7EB5dFc334cD104202149F", // Binkpad $BINK
   "0xfeDB6B1148e5EF7641FD7bAE30B5062a3c677e8b", // Binkcat $BCAT
   "0xF86d51B0A2c3ef6aCf86470D291B2A94E7e64F37", // Binkdog $BDOG
+  "0x497FB81b6347A17b4042421F0e161cA22Dc7E37F", // Binkcat $BCAT, second launch
 ].map((a) => a.toLowerCase());
 
 /** Public identifier of the Privy app that handles sign in. The app secret is not needed here and must never be added. */
