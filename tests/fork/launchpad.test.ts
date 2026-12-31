@@ -75,7 +75,7 @@ test("a launch puts the whole supply in a v4 pool at the opening price", async (
   assert.ok((await held(token, POOL_MANAGER)) > 10n ** 27n - 10n ** 9n);
   const v = (await read("get", [token])) as { sqrtPriceX96: bigint; name: string };
   const fdv = priceFromSqrt(v.sqrtPriceX96) * 1e9;
-  assert.ok(fdv > 20 && fdv < 20.3, `opening value ${fdv}`);
+  assert.ok(fdv > 29.9 && fdv < 30.3, `opening value ${fdv}`);
   assert.equal(progress(priceFromSqrt(v.sqrtPriceX96)) < 0.01, true);
   assert.equal(await read("poolIdOf", [token]), poolId(token, 10_000));
 });
@@ -83,8 +83,8 @@ test("a launch puts the whole supply in a v4 pool at the opening price", async (
 test("the first buy lands in the launch transaction", async () => {
   const { token } = await launch({ value: parseEther("1") });
   const got = Number(await held(token, creator.address)) / 1e18;
-  // Constant product from 20.16 virtual coins, after the 1% fee: about 46.8 million tokens.
-  assert.ok(got > 46.5e6 && got < 47.1e6, String(got));
+  // Constant product from 30.09 virtual coins, after the 1% fee: about 31.9 million tokens.
+  assert.ok(got > 31.6e6 && got < 32.1e6, String(got));
   assert.equal(await pub.getBalance({ address: pad }), 0n);
 });
 
@@ -100,7 +100,7 @@ test("anyone can buy and sell through Uniswap's router at the quoted amount, for
     assert.equal(await held(token, trader.address), 0n);
     const kept = Number(back) / 2e18;
     // Constant product from the opening reserves, with the fee taken from each input.
-    const f = 1 - fee / 1e6, v0 = 1.0001 ** -177_200 * 1e9, x1 = v0 + 2 * f, k = v0 * 1e9;
+    const f = 1 - fee / 1e6, v0 = 1.0001 ** -173_200 * 1e9, x1 = v0 + 2 * f, k = v0 * 1e9;
     const want = (x1 - k / (k / x1 + f * (1e9 - k / x1))) / 2;
     assert.ok(Math.abs(kept - want) < 1e-6, `round trip at ${fee}: ${kept} vs ${want}`);
   }

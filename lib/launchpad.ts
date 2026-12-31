@@ -1,7 +1,7 @@
 import { parseAbi } from "viem";
 
 export const FEES = [1, 2, 3, 5, 10] as const;
-export const START_TICK = 177_200;
+export const START_TICK = 173_200;
 /** The milestone Bink calls graduation: a fully diluted value of about 800 OKB. */
 export const GRADUATION_TICK = 140_400;
 export const SUPPLY = 1_000_000_000;

@@ -28,7 +28,7 @@ const SECTIONS: { group: string; id: string; title: string; body: React.ReactNod
     <Table head={["Request", "Example"]} rows={[["Lists", "“Show the tokens closest to graduating”"], ["Research", "“How is $BLOB doing?”"], ["Trades", "“Buy $20 of $BLOB”, “Sell my $BLOB”"], ["Launch prep", "“Launch Moon Cat, ticker MCAT”"], ["Fees", "“How much can I claim in fees?”"]]} />
     <p>Tickers are not unique. Compare the contract address before you act on any answer.</p></> },
   { group: "Using Bink", id: "tokens", title: "Tokens and graduation", body: <>
-    <p>The full supply of one billion tokens goes into a Uniswap v4 pool at launch, at an opening value of about 20 OKB. Graduation is a price level inside that pool: progress runs from 0% at the opening price to 100% at a value of about 800 OKB, and crossing it changes neither the pool nor the address.</p>
+    <p>The full supply of one billion tokens goes into a Uniswap v4 pool at launch, at an opening value of about 30 OKB. Graduation is a price level inside that pool: progress runs from 0% at the opening price to 100% at a value of about 800 OKB, and crossing it changes neither the pool nor the address.</p>
     <p>Every trade pays a fee between 1% and 10%, fixed at launch. The creator gets 80% and Bink 20%. Quotes already include it. Because the pool has no hooks, any Uniswap v4 router can trade it.</p></> },
   { group: "Using Bink", id: "club", title: "Club", body: <p>Club will be open to wallets holding at least 1,000,000 $BINK. The token has not launched. See the <Link href="/club" className="link">Club page</Link> for its status.</p> },
   { group: "Developers", id: "api", title: "Market API", body: <>

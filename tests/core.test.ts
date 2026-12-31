@@ -80,7 +80,7 @@ test("metadata round trips, and hostile metadata is neutralised", () => {
 });
 
 test("graduation progress runs from the opening price to the line", () => {
-  assert.equal(progress(1.0001 ** -177_200), 0);
+  assert.equal(progress(1.0001 ** -173_200), 0);
   assert.equal(progress(1.0001 ** -140_400), 100);
   assert.equal(progress(0), 0);
   assert.equal(progress(1), 100);

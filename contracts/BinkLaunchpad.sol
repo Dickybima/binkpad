@@ -46,8 +46,8 @@ contract BinkLaunchpad is IUnlockCallback {
     }
 
     int24 public constant TICK_SPACING = 200;
-    /// @notice Opening price: about 49.6 million tokens per native coin, a fully diluted value near 20 coins.
-    int24 public constant START_TICK = 177_200;
+    /// @notice Opening price: about 33.2 million tokens per native coin, a fully diluted value near 30 coins.
+    int24 public constant START_TICK = 173_200;
     int24 private constant MIN_TICK = -887_200;
     uint256 public constant TREASURY_SHARE_BPS = 2_000;
     uint256 public constant MAX_METADATA = 24_000;
