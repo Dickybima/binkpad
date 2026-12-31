@@ -11,7 +11,7 @@ const Code = ({ children }: { children: string }) => <pre className="panel my-5 
 
 const SECTIONS: { group: string; id: string; title: string; body: React.ReactNode }[] = [
   { group: "Getting started", id: "intro", title: "Introduction", body: <>
-    <p>Bink is a chat first token launchpad on {CHAIN.name}. Every token opens in its own Uniswap v4 pool, paired with USDG, USDC, USDe, USDT, WOKB, xETH, xBTC or xSOL.</p>
+    <p>Bink is a chat first token launchpad on {CHAIN.name}. Every token opens in its own Uniswap v4 pool, paired with WOKB, USDG, USDC, USDe, USDT, xETH, xBTC or xSOL.</p>
     <Table head={["Page", "What it does today"]} rows={[
       [<Link key="1" href="/chat" className="link">Chat</Link>, "Lists tokens, looks one up, prepares buys, sales and launches."],
       [<Link key="2" href="/launches" className="link">Discover</Link>, "Browse and search tokens launched on Bink."],
