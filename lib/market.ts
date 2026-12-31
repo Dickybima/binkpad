@@ -1,6 +1,6 @@
 import "server-only";
 import { formatUnits, parseUnits, toHex, zeroAddress, type Address } from "viem";
-import { LAUNCHPAD } from "./config";
+import { HIDDEN_TOKENS, LAUNCHPAD } from "./config";
 import { isAddress } from "./format";
 import { launchpadAbi, SUPPLY } from "./launchpad";
 import { memo } from "./memo";
@@ -100,7 +100,14 @@ function toToken(v: View, prices: Prices): Token {
 }
 
 /** The newest launches, up to WINDOW, with live prices. */
-export const launches = () => memo("launches", 5, loadLaunches);
+const allLaunches = () => memo("launches", 5, loadLaunches);
+
+/** The same without Bink's test launches, for everything the public browses. */
+export async function launches(): Promise<TokenList> {
+  const { total, tokens } = await allLaunches();
+  const shown = tokens.filter((t) => !HIDDEN_TOKENS.includes(t.address.toLowerCase()));
+  return { total: Math.max(0, total - HIDDEN_TOKENS.length), tokens: shown };
+}
 
 async function loadLaunches(): Promise<TokenList> {
   if (!LAUNCHPAD) return { total: 0, tokens: [] };
@@ -188,7 +195,7 @@ export async function getStats() {
 
 export async function getFees(wallet: string): Promise<Fees> {
   if (!isAddress(wallet) || wallet === zeroAddress) throw new MarketError("That is not a wallet address.", 400);
-  const { tokens } = await launches();
+  const { tokens } = await allLaunches();
   const mine = tokens.filter((t) => t.feeRecipient.toLowerCase() === wallet.toLowerCase());
   const rows = await Promise.all(
     mine.map(async (t) => {
