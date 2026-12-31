@@ -1,6 +1,10 @@
 "use client";
 import { X } from "lucide-react";
+import { numberToHex } from "viem";
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
+import type { Receipt, Send } from "@/lib/actions";
+import { CHAIN } from "@/lib/config";
+import { ethCall, rpc } from "@/lib/rpc";
 
 type Provider = {
   request(args: { method: string; params?: unknown[] }): Promise<unknown>;
@@ -8,12 +12,38 @@ type Provider = {
   removeListener?(event: string, fn: (accounts: string[]) => void): void;
 };
 type Found = { id: string; name: string; icon: string; provider: Provider };
-type Ctx = { address: string; signIn: () => void; signOut: () => void };
+type Ctx = { address: string; signIn: () => void; signOut: () => void; send: Send };
 
-const WalletContext = createContext<Ctx>({ address: "", signIn: () => {}, signOut: () => {} });
+const WalletContext = createContext<Ctx>({ address: "", signIn: () => {}, signOut: () => {}, send: () => Promise.reject(new Error("Sign in first.")) });
 export const useWallet = () => useContext(WalletContext);
 
 const REMEMBER = "bink.wallet";
+const code = (e: unknown) => (e as { code?: number; data?: { originalError?: { code?: number } } })?.data?.originalError?.code ?? (e as { code?: number })?.code;
+
+async function ensureChain(p: Provider) {
+  const chainId = numberToHex(CHAIN.id);
+  if (Number(await p.request({ method: "eth_chainId" })) === CHAIN.id) return;
+  try {
+    await p.request({ method: "wallet_switchEthereumChain", params: [{ chainId }] });
+  } catch (e) {
+    if (code(e) !== 4902) throw e;
+    await p.request({ method: "wallet_addEthereumChain", params: [{ chainId, chainName: CHAIN.name, rpcUrls: [CHAIN.rpc], nativeCurrency: { name: CHAIN.gas, symbol: CHAIN.gas, decimals: 18 }, blockExplorerUrls: [CHAIN.explorer] }] });
+  }
+  if (Number(await p.request({ method: "eth_chainId" })) !== CHAIN.id) throw new Error(`Switch your wallet to ${CHAIN.name} and try again.`);
+}
+
+async function waitFor(hash: `0x${string}`): Promise<Receipt> {
+  for (let i = 0; i < 90; i++) {
+    const { result } = await rpc("eth_getTransactionReceipt", [hash]).catch(() => ({ result: null }));
+    const r = result as { status: string; logs: Receipt["logs"]; contractAddress: string | null } | null;
+    if (r) {
+      if (r.status !== "0x1") throw new Error("The transaction failed on chain. Only the network fee was spent.");
+      return { hash, logs: r.logs, contractAddress: r.contractAddress };
+    }
+    await new Promise((done) => setTimeout(done, 1000));
+  }
+  throw new Error(`Still waiting for ${hash.slice(0, 10)}… to confirm. Check your wallet before trying again.`);
+}
 
 export function WalletProvider({ children }: { children: React.ReactNode }) {
   const [found, setFound] = useState<Found[]>([]);
@@ -77,6 +107,21 @@ export function WalletProvider({ children }: { children: React.ReactNode }) {
     dialog.current?.showModal();
   }, []);
 
+  const send: Send = useCallback(async (tx) => {
+    if (!active || !address) throw new Error("Sign in first.");
+    try {
+      await ensureChain(active.provider);
+      // Dry run first, so a transaction that would fail never reaches the wallet prompt.
+      const dry = await ethCall({ ...tx, from: address });
+      if (!dry.ok) throw new Error(/funds/i.test(dry.message) ? `Not enough ${CHAIN.gas} in this wallet.` : "This would fail on chain, so nothing was sent. The price may have moved; try again.");
+      const hash = await active.provider.request({ method: "eth_sendTransaction", params: [{ from: address, to: tx.to, data: tx.data, value: numberToHex(tx.value ?? 0n) }] });
+      return await waitFor(hash as `0x${string}`);
+    } catch (e) {
+      if (code(e) === 4001) throw new Error("You declined the request. Nothing was sent.");
+      throw e instanceof Error ? e : new Error((e as { message?: string })?.message || "The wallet refused the request.");
+    }
+  }, [active, address]);
+
   async function connect(w: Found) {
     setBusy(w.id);
     setError("");
@@ -95,7 +140,7 @@ export function WalletProvider({ children }: { children: React.ReactNode }) {
   }
 
   return (
-    <WalletContext value={{ address, signIn, signOut }}>
+    <WalletContext value={{ address, signIn, signOut, send }}>
       {children}
       <dialog
         ref={dialog}
@@ -108,7 +153,7 @@ export function WalletProvider({ children }: { children: React.ReactNode }) {
             <h2 id="signin-title" className="text-xl">Sign in to Bink</h2>
             <button onClick={() => dialog.current?.close()} aria-label="Close" className="text-muted hover:text-fg"><X size={18} /></button>
           </div>
-          <p className="mt-2 text-sm text-muted">Bink only reads your address and public balances. It never asks for a seed phrase.</p>
+          <p className="mt-2 text-sm text-muted">Signing in shares your address only. Every transaction needs your approval in the wallet, and Bink never asks for a seed phrase.</p>
           <div className="mt-5 grid gap-2">
             {found.map((w) => (
               <button key={w.id} onClick={() => connect(w)} disabled={Boolean(busy)} className="btn btn-line justify-start! py-3!">

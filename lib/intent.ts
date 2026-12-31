@@ -1,9 +1,9 @@
 export type Intent =
   | { kind: "list"; sort: "latest" | "mcap" | "graduating" | "graduated" }
-  | { kind: "quote"; amount: number; unit: "HYPE" | "USD"; target: string }
+  | { kind: "quote"; amount: number; unit: "OKB" | "USD"; target: string }
   | { kind: "launch"; name: string; symbol: string }
   | { kind: "token"; target: string }
-  | { kind: "sell" }
+  | { kind: "sell"; target: string }
   | { kind: "wallet" }
   | { kind: "fees" }
   | { kind: "help" };
@@ -35,14 +35,14 @@ export function parseIntent(input: string): Intent {
     return { kind: "launch", name, symbol: symbol.toUpperCase().slice(0, 10) };
   }
 
-  const buy = text.match(/\b(?:buy|quote|for)\s+(\$)?(\d+(?:\.\d+)?)\s*(hype|usd|dollars?)?/i);
+  const buy = text.match(/\b(?:buy|quote|for)\s+(\$)?(\d+(?:\.\d+)?)\s*(okb|usd|dollars?)?/i);
   if (buy && /\b(buy|quote|how many)\b/i.test(text)) {
     const amount = Number(buy[2]);
-    const unit = buy[1] || /usd|dollar/i.test(buy[3] ?? "") ? "USD" : "HYPE";
+    const unit = buy[1] || /usd|dollar/i.test(buy[3] ?? "") ? "USD" : "OKB";
     if (amount > 0) return { kind: "quote", amount, unit, target: target(text) };
   }
 
-  if (/\bsell\b/i.test(text)) return { kind: "sell" };
+  if (/\bsell\b/i.test(text)) return { kind: "sell", target: target(text) };
   if (/\b(fees?|claim|earned|earnings)\b/i.test(text)) return { kind: "fees" };
   if (/\b(my (wallet|bags?|balance|portfolio)|in my wallet)\b/i.test(text)) return { kind: "wallet" };
 

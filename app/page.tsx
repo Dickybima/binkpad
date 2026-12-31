@@ -9,11 +9,11 @@ export const dynamic = "force-dynamic";
 
 const STEPS = [
   ["Describe it", "Tell the agent a name and a ticker, or open the launch form and fill it in yourself."],
-  ["It goes live", "The full one billion supply opens in its own Uniswap v4 pool. Launch liquidity is locked, with no presale."],
-  ["The market moves", "Each buy and sell carries a trading fee, and the creator share goes to the wallet you picked."],
+  ["It goes live", "The full one billion supply opens in its own Uniswap v4 pool. That liquidity is locked for good, with no presale."],
+  ["The market moves", "Each buy and sell carries a trading fee, and 80% of it goes to the wallet you picked."],
   ["It keeps going", "Graduation is a price milestone, not a migration. The pool and address never change."],
 ];
-const FACTS = [["Supply", "1,000,000,000"], ["Trading fee", "1% to 10%, you pick"], ["Liquidity", "Locked for good"], ["Paired with", "HYPE on Elysium"]];
+const FACTS = [["Supply", "1,000,000,000"], ["Trading fee", "1% to 10%, you pick"], ["Liquidity", "Locked for good"], ["Paired with", "OKB on X Layer"]];
 
 export default async function Home() {
   const [stats, top, fresh] = await Promise.all([
@@ -30,17 +30,17 @@ export default async function Home() {
               Ask to trade.<br />
               <span className="inline-block bg-acid px-2 pb-1 text-bg">Say it to launch.</span>
             </h1>
-            <p className="mt-5 max-w-xl text-muted sm:text-lg sm:leading-7">Bink is an onchain agent that digs into tokens, prices your trades and gets launches ready, all from one message.</p>
+            <p className="mt-5 max-w-xl text-muted sm:text-lg sm:leading-7">Bink is an onchain agent that digs into tokens, prices your trades and launches tokens on Uniswap v4, all from one message.</p>
             <AskBox />
             <div className="mt-10">
-              <Stats cols={3} items={[["Tokens", stats ? count(stats.total) : "n/a"], ["Graduated", stats ? count(stats.graduated) : "n/a"], ["HYPE", stats?.hypeUsd ? usd(stats.hypeUsd) : "n/a"]]} />
+              <Stats cols={3} items={[["Tokens", stats ? count(stats.total) : "n/a"], ["Today", stats ? count(stats.today) : "n/a"], ["OKB", usd(stats?.okbUsd ?? null)]]} />
             </div>
           </div>
           <Logo size={128} className="mt-3 hidden shrink-0 xl:block" />
         </div>
       </section>
 
-      {top && (
+      {top && top.tokens.length > 7 && (
         <div className="overflow-hidden border-y border-line bg-panel">
           <div className="marquee flex w-max">
             {[0, 1].map((copy) => (
@@ -79,8 +79,8 @@ export default async function Home() {
 
         <section className="panel raised mt-16 flex flex-wrap items-center justify-between gap-6 p-8">
           <div>
-            <h2 className="text-3xl">Launching belongs to the Club.</h2>
-            <p className="mt-2 text-muted">Holding 1,000,000 $BINK will open launches and higher limits.</p>
+            <h2 className="text-3xl">Open to everyone. Early for the Club.</h2>
+            <p className="mt-2 text-muted">Holding 1,000,000 $BINK will get you new tools before anyone else.</p>
           </div>
           <div className="flex gap-3"><Link href="/chat" className="btn btn-main">Open chat</Link><Link href="/club" className="btn btn-line">See the Club</Link></div>
         </section>

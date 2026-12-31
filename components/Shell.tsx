@@ -8,7 +8,7 @@ import { short } from "@/lib/format";
 import { Logo } from "./Logo";
 import { useWallet } from "./Wallet";
 
-type Item = { href: string; label: string; icon: LucideIcon; club?: boolean };
+type Item = { href: string; label: string; icon: LucideIcon };
 const NAV: { title: string; items: Item[] }[] = [
   { title: "Agent", items: [
     { href: "/chat", label: "Chat", icon: MessageSquare },
@@ -18,7 +18,7 @@ const NAV: { title: string; items: Item[] }[] = [
   ] },
   { title: "Explore", items: [
     { href: "/launches", label: "Discover tokens", icon: Search },
-    { href: "/launch", label: "Launch a token", icon: Rocket, club: true },
+    { href: "/launch", label: "Launch a token", icon: Rocket },
     { href: "/leaderboard", label: "Leaderboard", icon: Trophy },
     { href: "/metrics", label: "Metrics", icon: ChartColumn },
     { href: "/fees", label: "Creator fees", icon: Coins },
@@ -84,14 +84,13 @@ export function Shell({ children }: { children: React.ReactNode }) {
                 {group.title}<ChevronDown size={14} className="transition-transform group-not-open:-rotate-90" />
               </summary>
               <div className="grid gap-0.5">
-                {group.items.map(({ href, label, icon: Icon, club }) => {
+                {group.items.map(({ href, label, icon: Icon }) => {
                   const active = path === href;
                   const external = href.startsWith("http");
                   return (
                     <Link key={href} href={href} aria-current={active ? "page" : undefined} {...(external ? { target: "_blank", rel: "noreferrer" } : {})}
                       className={`flex h-9 items-center gap-3 rounded-md border-l-2 px-2.5 text-[0.9rem] ${active ? "border-acid bg-panel2" : "border-transparent text-fg/80 hover:bg-panel2 hover:text-fg"}`}>
                       <Icon size={17} strokeWidth={1.75} className={active ? "text-acid" : ""} />{label}
-                      {club && <span className="ml-auto rounded-[3px] bg-acid px-1.5 py-0.5 font-mono text-[0.62rem] font-bold tracking-wider text-bg">CLUB</span>}
                     </Link>
                   );
                 })}

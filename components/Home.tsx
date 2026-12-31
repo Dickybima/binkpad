@@ -8,7 +8,7 @@ import { useLive } from "@/lib/useLive";
 import { CARD_GRID, CardSkeletons, TokenCard } from "./TokenCard";
 import { Problem, Tabs } from "./ui";
 
-const PROMPTS = ["What's trending today?", "Buy 1 HYPE of the top token", "Launch Moon Cat, ticker MCAT", "How much can I claim in fees?"];
+const PROMPTS = ["What's trending today?", "Buy 1 OKB of the top token", "Launch Moon Cat, ticker MCAT", "How much can I claim in fees?"];
 
 export function AskBox() {
   const router = useRouter();
@@ -37,7 +37,7 @@ export function Discover({ initial }: { initial: TokenList | null }) {
         <div><h2 className="text-3xl">Discover</h2><p className="mt-1 text-sm text-muted">Live from the launchpad, updated every few seconds.</p></div>
         <Tabs label="Order" value={sort} onChange={setSort} options={[["latest", "Fresh"], ["graduating", "Graduating"], ["mcap", "Biggest"]]} />
       </div>
-      {error && !data ? <Problem>{error}</Problem> : (
+      {error && !data ? <Problem>{error}</Problem> : data && !data.tokens.length ? <Problem>No tokens here yet. <Link href="/launch" className="link text-fg">Launch the first one</Link>.</Problem> : (
         <div className={CARD_GRID}>{data ? data.tokens.map((t) => <TokenCard key={t.address} t={t} />) : <CardSkeletons n={8} />}</div>
       )}
       <p className="mt-6 text-right"><Link href="/launches" className="font-mono text-sm text-acid hover:underline">All tokens →</Link></p>

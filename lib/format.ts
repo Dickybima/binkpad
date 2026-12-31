@@ -1,5 +1,5 @@
-export function usd(n: number): string {
-  if (!Number.isFinite(n)) return "n/a";
+export function usd(n: number | null): string {
+  if (n === null || !Number.isFinite(n)) return "n/a";
   if (n >= 1e9) return `$${(n / 1e9).toFixed(2)}B`;
   if (n >= 1e6) return `$${(n / 1e6).toFixed(2)}M`;
   if (n >= 1e3) return `$${(n / 1e3).toFixed(2)}K`;
@@ -8,8 +8,8 @@ export function usd(n: number): string {
 }
 
 /** Four significant digits without scientific notation, for sub-dollar prices. */
-export function price(n: number): string {
-  if (!Number.isFinite(n) || n < 0) return "n/a";
+export function price(n: number | null): string {
+  if (n === null || !Number.isFinite(n) || n < 0) return "n/a";
   if (n === 0) return "$0";
   if (n >= 1) return `$${n.toLocaleString("en-US", { maximumFractionDigits: 2 })}`;
   const places = Math.min(20, 3 - Math.floor(Math.log10(n)));

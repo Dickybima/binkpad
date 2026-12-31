@@ -14,7 +14,7 @@ const IDEAS = [
   ["Graduating", "Show the tokens closest to graduating"],
   ["My bags", "What's in my wallet?"],
   ["Launch", "Launch a token called Moon Cat, ticker MCAT"],
-  ["Buy", "Buy 0.5 HYPE of the newest token"],
+  ["Buy", "Buy 0.5 OKB of the newest token"],
   ["Fees", "How much can I claim in creator fees?"],
 ];
 type Message = { me: true; text: string } | ({ me: false } & AgentReply);
@@ -60,7 +60,7 @@ export function Chat({ first }: { first: string }) {
         <div className="mx-auto w-full max-w-2xl flex-1 pb-8 pt-16 text-center sm:pt-24">
           <Logo size={52} className="mx-auto" />
           <h1 className="mt-6 text-3xl sm:text-4xl">What&apos;s the plan today?</h1>
-          <p className="mt-3 text-sm text-muted">Look up tokens, price a trade or start a launch. Bink never moves funds.</p>
+          <p className="mt-3 text-sm text-muted">Look up tokens, price a trade or start a launch. Nothing moves without your wallet.</p>
           <div className="mt-8 grid gap-2 sm:grid-cols-2">
             {IDEAS.map(([tag, prompt]) => (
               <button key={tag} onClick={() => send(prompt)} className="panel flex flex-col items-center justify-center gap-2 px-5 py-4 text-sm text-fg/80 hover:border-muted hover:text-fg">

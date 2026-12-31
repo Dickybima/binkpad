@@ -24,21 +24,20 @@ export function Launches({ initial }: { initial: TokenList | null }) {
   const query = new URLSearchParams({ sort, limit: String(SIZE), offset: String(page * SIZE) });
   if (q) query.set("q", q);
   const { data, error } = useLive<TokenList>(`/api/v1/token-launches?${query}`, initial, 15_000);
-  // The market API serves offsets up to 200.
-  const more = data && (page + 1) * SIZE < data.total && (page + 1) * SIZE <= 200;
+  const more = data && (page + 1) * SIZE < data.total;
 
   return (
     <Page>
-      <PageHead eyebrow="Discover" title="Every token on the launchpad" aside={
+      <PageHead eyebrow="Discover" title="Every token launched on Bink" aside={
         <label className="relative w-full sm:w-72">
           <span className="sr-only">Search tokens</span>
           <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-muted" />
           <input type="search" value={text} onChange={(e) => setText(e.target.value)} maxLength={64} placeholder="Search name, $ticker or address" className="field pl-9!" />
         </label>
-      }>{total ? `${count(total)} tokens, priced live from Elysium.` : "Priced live from Elysium."}</PageHead>
+      }>{total ? `${count(total)} tokens, priced live from X Layer.` : "Priced live from X Layer."}</PageHead>
       <Tabs label="Order" value={sort} onChange={(s) => { setSort(s); setPage(0); }} options={[["latest", "Latest"], ["mcap", "Market cap"], ["graduating", "Graduating"], ["graduated", "Graduated"]]} />
       <div className="mt-6">
-        {error && !data ? <Problem>{error}</Problem> : data && !data.tokens.length ? <Problem>No tokens match. Try a different name or paste the contract address.</Problem> : (
+        {error && !data ? <Problem>{error}</Problem> : data && !data.tokens.length ? <Problem>{q ? "No tokens match. Try a different name or paste the contract address." : "Nothing here yet."}</Problem> : (
           <div className={CARD_GRID}>{data ? data.tokens.map((t) => <TokenCard key={t.address} t={t} />) : <CardSkeletons n={12} />}</div>
         )}
       </div>

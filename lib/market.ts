@@ -1,187 +1,187 @@
 import "server-only";
-import { isAddress, safeUrl, units } from "./format";
-import type { Model, Quote, Socials, Sort, Token, TokenDetail, TokenList, Trade } from "./types";
+import { formatEther, parseEther, zeroAddress, type Address } from "viem";
+import { LAUNCHPAD } from "./config";
+import { isAddress } from "./format";
+import { launchpadAbi, progress, SUPPLY } from "./launchpad";
+import { memo } from "./memo";
+import { decodeMetadata } from "./metadata";
+import { ChainError, quoteSwap, readContract, RevertError } from "./rpc";
+import type { Fees, Model, Quote, Sort, Token, TokenList, TokenPage, Trade } from "./types";
+import { poolId, priceFromSqrt } from "./uniswap";
 
-const API = process.env.MARKET_API_URL || "https://www.kekr.app/api/v1";
-
-/** The upstream API rejects larger offsets. */
-export const MAX_OFFSET = 200;
+/** Rankings and search look at this many of the newest launches. */
+export const WINDOW = 300;
+const CHUNK = 100;
+const GECKO = "https://api.geckoterminal.com/api/v2/networks/x-layer";
 
 export class MarketError extends Error {
-  constructor(
-    message: string,
-    readonly status: number,
-  ) {
+  readonly status: number;
+  constructor(message: string, status: number) {
     super(message);
+    this.status = status;
   }
 }
 
-// Upstream JSON is untyped; every field read from it is normalised below.
+// Third party JSON is untyped; each field read from it is normalised.
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Raw = any;
-
-async function get(path: string, revalidate: number): Promise<Raw> {
-  let res: Response;
-  try {
-    res = await fetch(`${API}${path}`, { next: { revalidate }, signal: AbortSignal.timeout(12_000) });
-  } catch {
-    throw new MarketError("Market data is unavailable right now.", 503);
-  }
-  if (res.status === 404) throw new MarketError("Token not found.", 404);
-  if (!res.ok) throw new MarketError("Market data is unavailable right now.", 503);
-  return res.json();
-}
-
 const num = (v: unknown) => (Number.isFinite(Number(v)) ? Number(v) : 0);
+const maybe = (v: unknown) => (v == null || v === "" || !Number.isFinite(Number(v)) ? null : Number(v));
 const str = (v: unknown) => (typeof v === "string" ? v : "");
 
-function socials(raw: Raw): Socials {
-  const out: Socials = {};
-  for (const key of ["twitter", "telegram", "discord", "website", "farcaster"] as const) {
-    const url = safeUrl(raw?.[key]);
-    if (url) out[key] = url;
+/** Failures are remembered too, so a rate limited provider is not hammered. */
+const json = (url: string, seconds: number) => memo<Raw | null>(url, seconds, async () => {
+  try {
+    const res = await fetch(url, { cache: "no-store", signal: AbortSignal.timeout(8_000) });
+    return res.ok ? await res.json() : null;
+  } catch {
+    return null;
   }
-  return out;
+});
+
+async function chain<T>(work: Promise<T>): Promise<T> {
+  try {
+    return await work;
+  } catch (e) {
+    if (e instanceof RevertError) throw new MarketError("That token was not launched on Bink.", 404);
+    if (e instanceof ChainError) throw new MarketError(e.message, 503);
+    throw e;
+  }
 }
 
-function listed(t: Raw): Token {
+export async function okbUsd(): Promise<number | null> {
+  const a = maybe((await json("https://api.coingecko.com/api/v3/simple/price?ids=okb&vs_currencies=usd", 60))?.okb?.usd);
+  if (a) return a;
+  const wokb = "0xe538905cf8410324e03a5a23c1c177a474d59b2b";
+  return maybe((await json(`https://api.geckoterminal.com/api/v2/simple/networks/x-layer/token_price/${wokb}`, 60))?.data?.attributes?.token_prices?.[wokb]);
+}
+
+type View = { token: Address; creator: Address; feeRecipient: Address; createdAt: bigint; fee: number; sqrtPriceX96: bigint; name: string; symbol: string };
+
+function toToken(v: View, usd: number | null): Token {
+  const price = priceFromSqrt(v.sqrtPriceX96);
+  const done = progress(price);
   return {
-    address: str(t.tokenAddress),
-    name: str(t.name),
-    symbol: str(t.symbol),
-    image: safeUrl(t.image),
-    description: str(t.description),
-    creator: str(t.creator),
-    quote: str(t.quote),
-    launchedAt: num(t.launchedAt),
-    priceUsd: num(t.priceUsd),
-    marketCapUsd: num(t.marketCapUsd),
-    progress: num(t.graduationProgress),
-    graduated: Boolean(t.graduated),
-    feePct: num(t.tradingFeePct),
-    socials: socials(t.socials),
+    address: v.token,
+    name: v.name,
+    symbol: v.symbol,
+    image: `/api/logo/${v.token}`,
+    creator: v.creator,
+    feeRecipient: v.feeRecipient,
+    createdAt: Number(v.createdAt),
+    feePct: v.fee / 10_000,
+    price,
+    priceUsd: usd && price * usd,
+    marketCapUsd: usd && price * SUPPLY * usd,
+    marketCapOkb: price * SUPPLY,
+    progress: done,
+    graduated: done >= 100,
   };
 }
 
-async function page(sort: "latest" | "mcap" | "graduated", limit: number, offset: number, q: string) {
-  const query = new URLSearchParams({ sort, limit: String(limit), offset: String(offset) });
-  if (q) query.set("q", q);
-  const data = await get(`/token-launches?${query}`, sort === "latest" ? 10 : 30);
-  return { total: num(data.total), tokens: (data.launches ?? []).map(listed) } as TokenList;
-}
+/** The newest launches, up to WINDOW, with live prices. */
+export const launches = () => memo("launches", 5, loadLaunches);
 
-/** Up to 300 tokens in one order: everything the upstream lets us page through. */
-export async function deep(sort: "latest" | "mcap"): Promise<Token[]> {
-  const pages = await Promise.all([0, 100, 200].map((offset) => page(sort, 100, offset, "")));
+async function loadLaunches(): Promise<TokenList> {
+  if (!LAUNCHPAD) return { total: 0, tokens: [] };
+  const total = Number(await chain(readContract(LAUNCHPAD, launchpadAbi, "count", [])));
+  const chunks = Array.from({ length: Math.ceil(Math.min(total, WINDOW) / CHUNK) }, (_, i) => i * CHUNK);
+  const [usd, ...pages] = await Promise.all([okbUsd(), ...chunks.map((skip) => chain(readContract(LAUNCHPAD as Address, launchpadAbi, "latest", [BigInt(skip), BigInt(CHUNK)])))]);
   const seen = new Map<string, Token>();
-  for (const t of pages.flatMap((p) => p.tokens)) seen.set(t.address, t);
-  return [...seen.values()];
+  for (const v of pages.flat()) seen.set(v.token, toToken(v as View, usd));
+  return { total, tokens: [...seen.values()] };
 }
 
 export async function listTokens(sort: Sort, limit = 50, offset = 0, q = ""): Promise<TokenList> {
-  if (sort !== "graduating") return page(sort, limit, offset, q);
-  // The upstream "progress" order returns nothing, so rank the largest ungraduated tokens ourselves.
-  const needle = q.toLowerCase();
-  const all = (await deep("mcap"))
-    .filter((t) => !t.graduated && t.progress > 0)
-    .filter((t) => !needle || [t.name, t.symbol, t.address].some((v) => v.toLowerCase().includes(needle)))
-    .sort((a, b) => b.progress - a.progress);
-  return { total: all.length, tokens: all.slice(offset, offset + limit) };
+  const { total, tokens } = await launches();
+  const needle = q.toLowerCase().replace(/^\$/, "");
+  let list = needle ? tokens.filter((t) => [t.name, t.symbol, t.address].some((v) => v.toLowerCase().includes(needle))) : tokens;
+  if (sort === "mcap") list = [...list].sort((a, b) => b.price - a.price);
+  if (sort === "graduated") list = list.filter((t) => t.graduated);
+  if (sort === "graduating") list = list.filter((t) => !t.graduated && t.progress > 0).sort((a, b) => b.progress - a.progress);
+  return { total: sort === "latest" && !needle ? Math.min(total, WINDOW) : list.length, tokens: list.slice(offset, offset + limit) };
 }
 
-export async function getToken(id: string): Promise<{ token: TokenDetail; trades: Trade[] }> {
-  const data = await get(`/tokens/${encodeURIComponent(id)}`, 10);
-  const t = data.token;
-  if (!t) throw new MarketError("Token not found.", 404);
-  const decimals = num(t.quoteDecimals) || 18;
-  const token: TokenDetail = {
-    address: str(t.token),
-    name: str(t.name),
-    symbol: str(t.symbol),
-    image: safeUrl(t.logo),
-    description: str(t.description),
-    creator: str(t.creator),
-    quote: str(t.quoteSymbol),
-    launchedAt: num(t.timestamp),
-    priceUsd: num(t.priceUsd),
-    marketCapUsd: num(t.marketCapUsd),
-    progress: num(t.progress),
-    graduated: Boolean(t.live?.graduated),
-    feePct: num(t.live?.feePips) / 10_000,
-    socials: socials(t.socials),
-    quoteUsd: num(t.priceEth) > 0 ? num(t.priceUsd) / num(t.priceEth) : 0,
-    supply: units(str(t.supply) || "0"),
-    holders: num(t.holders),
-    volume24hUsd: num(t.volume24hUsd),
-    change24h: typeof t.change24h === "number" ? t.change24h : null,
-    txHash: str(t.txHash),
+export async function metadata(token: Address) {
+  if (!LAUNCHPAD) throw new MarketError("That token was not launched on Bink.", 404);
+  // Metadata never changes after launch.
+  return decodeMetadata(await chain(readContract(LAUNCHPAD, launchpadAbi, "metadataOf", [token], { revalidate: 31_536_000 })));
+}
+
+async function findLaunch(id: string): Promise<View> {
+  if (!LAUNCHPAD) throw new MarketError("The launchpad is not live yet.", 404);
+  let address = id;
+  if (!isAddress(id)) {
+    const symbol = id.replace(/^\$/, "").toLowerCase();
+    // Tickers repeat, so take the most valuable match.
+    const hit = (await listTokens("mcap", WINDOW)).tokens.find((t) => t.symbol.toLowerCase() === symbol);
+    if (!hit) throw new MarketError("Token not found.", 404);
+    address = hit.address;
+  }
+  return memo(`get:${address.toLowerCase()}`, 3, async () => (await chain(readContract(LAUNCHPAD as Address, launchpadAbi, "get", [address as Address]))) as View);
+}
+
+export async function getToken(id: string): Promise<TokenPage> {
+  const v = await findLaunch(id);
+  const pool = poolId(v.token, v.fee);
+  const [usd, meta, info, history] = await Promise.all([okbUsd(), metadata(v.token), json(`${GECKO}/pools/${pool}`, 60), json(`${GECKO}/pools/${pool}/trades`, 30)]);
+  const stats = info?.data?.attributes;
+  const trades: Trade[] = (history?.data ?? []).map((row: Raw) => {
+    const x = row.attributes ?? {};
+    const sell = str(x.from_token_address).toLowerCase() === v.token.toLowerCase();
+    return {
+      side: sell ? "sell" : "buy",
+      trader: str(x.tx_from_address),
+      okb: num(sell ? x.to_token_amount : x.from_token_amount),
+      tokens: num(sell ? x.from_token_amount : x.to_token_amount),
+      timestamp: Date.parse(str(x.block_timestamp)) / 1000 || 0,
+      txHash: str(x.tx_hash),
+    };
+  });
+  return {
+    token: { ...toToken(v, usd), description: meta.description, socials: meta.socials, okbUsd: usd, volume24hUsd: maybe(stats?.volume_usd?.h24), change24h: maybe(stats?.price_change_percentage?.h24) },
+    trades,
+    tradesReady: Boolean(history),
   };
-  const trades: Trade[] = (data.trades ?? []).map((x: Raw) => ({
-    side: x.side === "sell" ? "sell" : "buy",
-    trader: str(x.trader),
-    quote: units(str(x.quote) || "0", decimals),
-    tokens: units(str(x.tokens) || "0"),
-    timestamp: num(x.timestamp),
-    txHash: str(x.txHash),
-  }));
-  return { token, trades };
 }
 
 export async function getQuote(token: string, side: "buy" | "sell", amount: string): Promise<Quote> {
-  const query = new URLSearchParams({ token, side, amount });
-  const q = await get(`/quote?${query}`, 5);
-  if (!q.amountOut) throw new MarketError("No quote is available for this size.", 503);
-  return {
-    side,
-    amountIn: units(q.amountIn),
-    amountOut: units(q.amountOut),
-    feePct: num(q.feePips) / 10_000,
-  };
+  const v = await findLaunch(token);
+  const amountIn = parseEther(amount);
+  const out = await chain(quoteSwap(v.token, v.fee, side, amountIn));
+  return { side, amountIn: formatEther(amountIn), amountOut: formatEther(out), feePct: v.fee / 10_000 };
 }
 
 export async function getStats() {
-  const [top, graduated] = await Promise.all([page("mcap", 100, 0, ""), page("graduated", 1, 0, "")]);
-  const hypePair = top.tokens.find((t) => t.quote === "HYPE");
-  const hypeUsd = hypePair ? (await getToken(hypePair.address)).token.quoteUsd : 0;
-  return { total: top.total, graduated: graduated.total, hypeUsd };
+  const [list, usd] = await Promise.all([launches(), okbUsd()]);
+  const day = Date.now() / 1000 - 86_400;
+  return { total: list.total, today: list.tokens.filter((t) => t.createdAt > day).length, okbUsd: usd };
 }
 
-export type Fees = { claimableHype: number; claimableUsd: number; tokens: { address: string; name: string; symbol: string; image: string; quote: string }[] };
-
 export async function getFees(wallet: string): Promise<Fees> {
-  if (!isAddress(wallet)) throw new MarketError("That is not a wallet address.", 400);
-  const d = await get(`/token-launches/${wallet}/fees`, 30);
-  return {
-    claimableHype: units(str(d.claimableEth) || "0"),
-    claimableUsd: num(d.claimableUsd),
-    tokens: (d.tokens ?? []).map((row: Raw) => ({
-      address: str(row.token?.token),
-      name: str(row.token?.name),
-      symbol: str(row.token?.symbol),
-      image: safeUrl(row.token?.logo),
-      quote: str(row.token?.quoteSymbol),
-    })),
-  };
+  if (!isAddress(wallet) || wallet === zeroAddress) throw new MarketError("That is not a wallet address.", 400);
+  const [{ tokens }, usd] = await Promise.all([launches(), okbUsd()]);
+  const mine = tokens.filter((t) => t.feeRecipient.toLowerCase() === wallet.toLowerCase());
+  const rows = await Promise.all(
+    mine.map(async (t) => {
+      const [okb, own] = await memo(`claim:${t.address}`, 5, () => chain(readContract(LAUNCHPAD as Address, launchpadAbi, "claimable", [t.address])));
+      return { ...t, claimOkb: Number(formatEther(okb)), claimTokens: Number(formatEther(own)) };
+    }),
+  );
+  const totalOkb = rows.reduce((n, r) => n + r.claimOkb, 0);
+  return { totalOkb, totalUsd: usd && totalOkb * usd, tokens: rows.sort((a, b) => b.claimOkb - a.claimOkb) };
 }
 
 export async function getModels(): Promise<Model[]> {
-  let res: Response;
-  try {
-    res = await fetch("https://openrouter.ai/api/v1/models", { next: { revalidate: 3600 }, signal: AbortSignal.timeout(12_000) });
-  } catch {
-    throw new MarketError("The model catalog is unavailable right now.", 503);
-  }
-  if (!res.ok) throw new MarketError("The model catalog is unavailable right now.", 503);
-  const { data } = await res.json();
-  const perMillion = (v: unknown) => (v == null || v === "" ? null : num(v) * 1e6);
-  return (data as Raw[])
+  const body = await json("https://openrouter.ai/api/v1/models", 3600);
+  if (!body) throw new MarketError("The model catalog is unavailable right now.", 503);
+  const perMillion = (v: unknown) => { const n = maybe(v); return n === null ? null : n * 1e6; };
+  return (body.data as Raw[])
     .filter((m) => num(m.pricing?.prompt) >= 0 && num(m.pricing?.completion) >= 0)
     .map((m) => {
       const [provider, name] = str(m.name).includes(": ") ? str(m.name).split(/: (.+)/) : [str(m.id).split("/")[0], str(m.name)];
       return {
-        id: str(m.id),
-        name,
-        provider,
+        id: str(m.id), name, provider,
         inputs: m.architecture?.input_modalities ?? ["text"],
         context: num(m.context_length),
         maxOutput: m.top_provider?.max_completion_tokens ?? null,
@@ -193,3 +193,4 @@ export async function getModels(): Promise<Model[]> {
       };
     });
 }
+

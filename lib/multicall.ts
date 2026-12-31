@@ -1,7 +1,7 @@
 import { units } from "./format.ts";
 
-/** Multicall3 lives at the same address on every chain that has it, Elysium included. */
-export const MULTICALL = "0xcA11bde05977b3631167028862bE2a173976CA11";
+/** Multicall3 lives at the same address on every chain that has it, X Layer included. */
+export const MULTICALL: `0x${string}` = "0xcA11bde05977b3631167028862bE2a173976CA11";
 
 const word = (n: number | bigint) => n.toString(16).padStart(64, "0");
 const addr = (a: string) => a.slice(2).toLowerCase().padStart(64, "0");

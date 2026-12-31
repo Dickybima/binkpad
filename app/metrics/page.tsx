@@ -1,41 +1,42 @@
 import type { Metadata } from "next";
 import { Page, PageHead, Problem, Stats } from "@/components/ui";
-import { count, usd } from "@/lib/format";
-import { deep, getStats } from "@/lib/market";
+import { amount, count, usd } from "@/lib/format";
+import { getStats, launches, WINDOW } from "@/lib/market";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Metrics" };
 
 export default async function Metrics() {
-  const data = await Promise.all([getStats(), deep("mcap"), deep("latest")]).catch(() => null);
+  const data = await Promise.all([getStats(), launches()]).catch(() => null);
   if (!data) return <Page><PageHead eyebrow="Metrics" title="Launchpad activity" /><Problem>Market data is unavailable right now. Reload in a moment.</Problem></Page>;
-  const [stats, top, latest] = data;
+  const [stats, { total, tokens: latest }] = data;
+  const top = [...latest].sort((a, b) => b.price - a.price);
 
   const hourNow = Math.floor(Date.now() / 3_600_000);
-  const oldest = Math.min(...latest.map((t) => t.launchedAt)) / 3600;
+  const oldest = total <= WINDOW ? 0 : Math.min(...latest.map((t) => t.createdAt)) / 3600;
   // Only draw hours the 300 newest launches cover completely.
   const hours = Math.min(14, hourNow - Math.ceil(oldest) + 1);
   const bars = Array.from({ length: Math.max(0, hours) }, (_, i) => {
     const hour = hourNow - hours + 1 + i;
-    return { label: `${String(hour % 24).padStart(2, "0")}:00`, n: latest.filter((t) => Math.floor(t.launchedAt / 3600) === hour).length };
+    return { label: `${String(hour % 24).padStart(2, "0")}:00`, n: latest.filter((t) => Math.floor(t.createdAt / 3600) === hour).length };
   });
   const peak = Math.max(1, ...bars.map((b) => b.n));
   const wallets = new Set(top.map((t) => t.creator)).size;
 
   return (
     <Page>
-      <PageHead eyebrow="Metrics" title="Launchpad activity">Numbers for the whole launchpad on Elysium, plus a closer look at its 300 largest tokens.</PageHead>
+      <PageHead eyebrow="Metrics" title="Launchpad activity">Read live from the Bink contract on X Layer. Rankings cover the 300 newest launches.</PageHead>
       <Stats items={[
         ["Tokens launched", count(stats.total)],
-        ["Graduated", count(stats.graduated)],
-        ["Launched last hour", count(latest.filter((t) => t.launchedAt > Date.now() / 1000 - 3600).length)],
-        ["HYPE price", stats.hypeUsd ? usd(stats.hypeUsd) : "n/a"],
-        ["Top 300 market cap", usd(top.reduce((n, t) => n + t.marketCapUsd, 0))],
+        ["Graduated", count(top.filter((t) => t.graduated).length)],
+        ["Launched last hour", count(latest.filter((t) => t.createdAt > Date.now() / 1000 - 3600).length)],
+        ["OKB price", usd(stats.okbUsd)],
+        ["Combined market cap", `${amount(top.reduce((n, t) => n + t.marketCapOkb, 0))} OKB`],
         ["Largest token", top[0] ? `$${top[0].symbol}` : "n/a"],
-        ["Top 300 creators", count(wallets)],
-        ["HYPE pairs in top 300", count(top.filter((t) => t.quote === "HYPE").length)],
+        ["Creators", count(wallets)],
+        ["Launched last 24h", count(stats.today)],
       ]} />
-      {bars.length > 1 && (
+      {total > 0 && bars.length > 1 && (
         <section className="panel mt-6 p-5">
           <h2 className="eyebrow font-normal!">Launches per hour, UTC</h2>
           <ol className="mt-6 flex h-52 items-end gap-1.5">

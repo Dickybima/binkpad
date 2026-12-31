@@ -11,38 +11,40 @@ const Code = ({ children }: { children: string }) => <pre className="panel my-5 
 
 const SECTIONS: { group: string; id: string; title: string; body: React.ReactNode }[] = [
   { group: "Getting started", id: "intro", title: "Introduction", body: <>
-    <p>Bink is a chat first way to follow the token launchpad on {CHAIN.name}. Ask about a token in plain words and it answers from live market data, with exact quotes from the token&apos;s own pool.</p>
+    <p>Bink is a chat first token launchpad on {CHAIN.name}. Every token opens in its own Uniswap v4 pool, paired with {CHAIN.gas}.</p>
     <Table head={["Page", "What it does today"]} rows={[
-      [<Link key="1" href="/chat" className="link">Chat</Link>, "Lists tokens, looks one up, quotes buys, prepares the launch form."],
-      [<Link key="2" href="/launches" className="link">Discover</Link>, "Browse and search all launchpad tokens."],
-      [<Link key="3" href="/trade" className="link">Trade</Link>, "Exact buy quotes for HYPE pairs."],
-      [<Link key="4" href="/portfolio" className="link">Wallet</Link>, "HYPE and token balances for a connected wallet."],
-      [<Link key="5" href="/fees" className="link">Creator fees</Link>, "Claimable fees for a connected wallet, read only."],
+      [<Link key="1" href="/chat" className="link">Chat</Link>, "Lists tokens, looks one up, prepares buys, sales and launches."],
+      [<Link key="2" href="/launches" className="link">Discover</Link>, "Browse and search tokens launched on Bink."],
+      [<Link key="3" href="/trade" className="link">Trade</Link>, "Two tap buys at a fixed size."],
+      [<Link key="4" href="/portfolio" className="link">Wallet</Link>, "OKB and token balances for a connected wallet."],
+      [<Link key="5" href="/fees" className="link">Creator fees</Link>, "See and claim what your tokens earned."],
     ]} />
-    <Note>Bink does not send transactions yet. Swaps, launches, fee claims, Autopilot, the LLM gateway and API keys are marked in the app as not open.</Note></> },
+    <Note>Autopilot, the LLM gateway and API keys are not open yet, and the app says so.</Note></> },
   { group: "Getting started", id: "wallets", title: "Signing in", body: <>
-    <p>Sign in with a browser wallet such as MetaMask or Rabby. Bink asks for your address and nothing else: no signature, no approval, no seed phrase. Signing out makes Bink forget the wallet.</p>
+    <p>Sign in with a browser wallet such as MetaMask or Rabby. Signing in shares your address and nothing else. Each transaction is checked against the chain first, then shown in your wallet for approval. Signing out makes Bink forget the wallet.</p>
     <Table head={["Setting", "Value"]} rows={[["Network", CHAIN.name], ["Chain ID", String(CHAIN.id)], ["Gas token", CHAIN.gas], ["RPC", <code key="r">{CHAIN.rpc}</code>]]} /></> },
   { group: "Using Bink", id: "agent", title: "The agent", body: <>
-    <p>The agent recognises a fixed set of requests and answers them from market data. It is not a language model, so it will say so when a question is outside its range.</p>
-    <Table head={["Request", "Example"]} rows={[["Lists", "“Show the tokens closest to graduating”"], ["Research", "“How is $BLOB doing?”"], ["Quotes", "“Buy $20 of $UNSEEN”"], ["Launch prep", "“Launch Moon Cat, ticker MCAT”"], ["Fees", "“How much can I claim in fees?”"]]} />
+    <p>The agent recognises a fixed set of requests and answers them from market data. It never sends a transaction itself. It is not a language model, so it will say so when a question is outside its range.</p>
+    <Table head={["Request", "Example"]} rows={[["Lists", "“Show the tokens closest to graduating”"], ["Research", "“How is $BLOB doing?”"], ["Trades", "“Buy $20 of $BLOB”, “Sell my $BLOB”"], ["Launch prep", "“Launch Moon Cat, ticker MCAT”"], ["Fees", "“How much can I claim in fees?”"]]} />
     <p>Tickers are not unique. Compare the contract address before you act on any answer.</p></> },
   { group: "Using Bink", id: "tokens", title: "Tokens and graduation", body: <>
-    <p>Launchpad tokens trade in their own Uniswap v4 pool from the start. Graduation is a price level inside that pool: progress runs from 0% at the opening price to 100% at the line, and crossing it changes neither the pool nor the address.</p>
-    <p>Every trade pays a fee between 1% and 10%, fixed when the token launched. Quotes on Bink already include it.</p></> },
+    <p>The full supply of one billion tokens goes into a Uniswap v4 pool at launch, at an opening value of about 20 OKB. Graduation is a price level inside that pool: progress runs from 0% at the opening price to 100% at a value of about 800 OKB, and crossing it changes neither the pool nor the address.</p>
+    <p>Every trade pays a fee between 1% and 10%, fixed at launch. The creator gets 80% and Bink 20%. Quotes already include it. Because the pool has no hooks, any Uniswap v4 router can trade it.</p></> },
   { group: "Using Bink", id: "club", title: "Club", body: <p>Club will be open to wallets holding at least 1,000,000 $BINK. The token has not launched. See the <Link href="/club" className="link">Club page</Link> for its status.</p> },
   { group: "Developers", id: "api", title: "Market API", body: <>
     <p>Read only JSON over HTTPS. No key needed. Errors come back as <code>{`{"error":"message"}`}</code> with a matching status code.</p>
     <Table head={["Endpoint", "Returns"]} rows={[
-      [<code key="1">GET /api/v1/token-launches</code>, "Tokens. Query: sort (latest, mcap, graduating, graduated), limit 1 to 100, offset 0 to 200, q."],
+      [<code key="1">GET /api/v1/token-launches</code>, "Tokens. Query: sort (latest, mcap, graduating, graduated), limit 1 to 100, offset 0 to 300, q."],
       [<code key="2">GET /api/v1/tokens/{"{address or ticker}"}</code>, "One token with its recent trades."],
       [<code key="3">GET /api/v1/quote</code>, "A quote. Query: token (address), side (buy, sell), amount."],
       [<code key="4">GET /api/v1/token-launches/{"{wallet}"}/fees</code>, "Claimable creator fees for a wallet."],
     ]} />
     <Code>{`curl "https://your-bink-domain/api/v1/token-launches?sort=mcap&limit=5"`}</Code></> },
   { group: "Reference", id: "security", title: "Security", body: <ul>
-    <li>Bink never holds funds or keys and never asks for a seed phrase.</li>
-    <li>Launchpad contracts are third party code and may contain bugs.</li>
+    <li>Launch liquidity belongs to the launchpad contract, which has no function to withdraw it.</li>
+    <li>Launched tokens have no owner, no minting, no pause and no transfer tax.</li>
+    <li>Bink never holds your keys. Approvals for a sale cover only the amount you sell.</li>
+    <li>The launchpad contract has not had an independent audit. Only risk what you can lose.</li>
     <li>Anyone can launch a token under any name. A listing here is not an endorsement.</li></ul> },
 ];
 

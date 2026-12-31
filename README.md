@@ -1,22 +1,41 @@
 # Bink
 
-An onchain agent interface for the token launchpad on Elysium. Next.js, TypeScript and Tailwind.
+A chat first token launchpad on X Layer. Every token opens in its own Uniswap v4 pool, paired with OKB. Next.js, TypeScript, Tailwind and Solidity.
 
 ```bash
 npm install
 npm run dev
 ```
 
-Other scripts: `npm test`, `npm run typecheck`, `npm run build`.
+## Going live
 
-Settings are optional and listed in `.env.example`.
+1. Get the launchpad contract independently audited. It has automated tests but no audit.
+2. Run the site and open `/deploy`. Sign in, choose the treasury wallet and confirm. This needs a little OKB for gas.
+3. Set `NEXT_PUBLIC_LAUNCHPAD` to the address it shows and rebuild. Until then the site shows no tokens and launching is off.
+4. Set `NEXT_PUBLIC_RPC_URL` to your own X Layer RPC. The public one limits request rates.
+
+All settings are in `.env.example`.
+
+## Contracts
+
+`contracts/BinkLaunchpad.sol` creates a fixed supply token (`BinkToken.sol`), puts all of it in a new v4 pool with no hooks, and keeps the position. There is no function to remove liquidity. Trading fees (1, 2, 3, 5 or 10%) are split 80% to the fee recipient and 20% to the treasury. Name, logo and links are stored on chain.
+
+```bash
+npm run contracts:build   # writes contracts/BinkLaunchpad.json
+npm run contracts:test    # runs against local forks of X Layer, about a minute
+```
 
 ## Data sources
 
-- Market data, quotes and creator fees: the public API at `MARKET_API_URL`, by default Kekr's (`lib/market.ts`).
-- Balances: Elysium RPC (`lib/chain.ts`).
-- Model catalog: OpenRouter's public model list.
+- Tokens, prices, quotes, fees, balances: X Layer RPC (`lib/market.ts`, `lib/rpc.ts`).
+- Trade history, 24h volume and change: GeckoTerminal, which takes a few minutes to index a new pool.
+- OKB in dollars: CoinGecko, then GeckoTerminal.
+- Model catalog: OpenRouter.
 
-## Not connected yet
+Rankings, search and creator fees cover the 300 newest launches. Beyond that the site needs an indexer.
 
-Swaps, launches, fee claims, Autopilot, the LLM gateway and API keys. The interface labels each one as not open.
+## Not open yet
+
+Autopilot, the LLM gateway and API keys.
+
+Other scripts: `npm test`, `npm run typecheck`, `npm run build`.

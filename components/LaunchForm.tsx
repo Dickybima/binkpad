@@ -1,39 +1,74 @@
 "use client";
 import Link from "next/link";
-import { useEffect, useState } from "react";
-import { isAddress } from "@/lib/format";
+import { useRouter } from "next/navigation";
+import { useState } from "react";
+import type { Address } from "viem";
+import { launchToken } from "@/lib/actions";
+import { LAUNCHPAD } from "@/lib/config";
+import { FEES } from "@/lib/launchpad";
+import { shrinkLogo } from "@/lib/logoFile";
+import { encodeMetadata, type SOCIAL_KEYS } from "@/lib/metadata";
+import { isAddress, safeUrl } from "@/lib/format";
 import { Avatar, Note, Page, PageHead, Progress } from "./ui";
 import { useWallet } from "./Wallet";
 
-const SOCIALS = ["X profile URL", "Telegram URL", "Website", "Discord", "Farcaster"];
+const SOCIALS: [(typeof SOCIAL_KEYS)[number], string][] = [["twitter", "X profile URL"], ["telegram", "Telegram URL"], ["website", "Website URL"], ["discord", "Discord URL"], ["farcaster", "Farcaster URL"]];
 const TYPES = ["image/png", "image/jpeg", "image/gif", "image/webp"];
 
 export function LaunchForm(start: { name: string; symbol: string }) {
-  const { address, signIn } = useWallet();
+  const { address, signIn, send } = useWallet();
+  const router = useRouter();
   const [name, setName] = useState(start.name);
   const [symbol, setSymbol] = useState(start.symbol);
   const [logo, setLogo] = useState<{ url: string; file: string } | null>(null);
   const [logoError, setLogoError] = useState("");
   const [recipient, setRecipient] = useState("");
   const [fee, setFee] = useState(1);
+  const [description, setDescription] = useState("");
+  const [socials, setSocials] = useState<Record<string, string>>({});
+  const [firstBuy, setFirstBuy] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [note, setNote] = useState("");
 
-  useEffect(() => () => { if (logo) URL.revokeObjectURL(logo.url); }, [logo]);
-
-  function pick(file?: File) {
+  async function pick(file?: File) {
     if (!file) return;
     if (!TYPES.includes(file.type)) return setLogoError("Use a PNG, JPEG, GIF or WebP image.");
     if (file.size > 5 * 1024 * 1024) return setLogoError("That image is over 5 MB.");
     setLogoError("");
-    setLogo({ url: URL.createObjectURL(file), file: file.name });
+    try {
+      setLogo({ url: await shrinkLogo(file), file: file.name });
+    } catch (e) {
+      setLogoError((e as Error).message);
+    }
   }
 
-  const next = !name.trim() ? "Add a name to continue." : !symbol ? "Add a ticker to continue." : !logo ? "Add a logo to continue." : recipient && !isAddress(recipient) ? "The fee recipient is not a valid address." : "";
+  const badLink = SOCIALS.find(([k]) => socials[k]?.trim() && !safeUrl(socials[k].trim()));
+  const next = !name.trim() ? "Add a name to continue." : !symbol ? "Add a ticker to continue." : !logo ? "Add a logo to continue." : recipient && !isAddress(recipient) ? "The fee recipient is not a valid address." : badLink ? `The ${badLink[1]} must start with https://` : firstBuy && !/^\d{1,9}(\.\d{1,18})?$/.test(firstBuy) ? "The first buy is not a number." : "";
   const hint = "mt-1.5 text-xs leading-relaxed text-muted";
+
+  async function go() {
+    setBusy(true);
+    setNote("Confirm the launch in your wallet");
+    try {
+      const links = Object.fromEntries(SOCIALS.flatMap(([k]) => { const url = safeUrl(socials[k]?.trim()); return url ? [[k, url]] : []; }));
+      const token = await launchToken({
+        name: name.trim(), symbol, feePct: fee, send,
+        metadata: encodeMetadata({ description: description.trim(), image: logo!.url, socials: links }),
+        feeRecipient: (recipient || address) as Address,
+        firstBuy: Number(firstBuy) > 0 ? firstBuy : "",
+      });
+      setNote("Launched. Opening its page…");
+      router.push(`/token/${token}`);
+    } catch (e) {
+      setNote((e as Error).message);
+      setBusy(false);
+    }
+  }
 
   return (
     <Page>
-      <PageHead eyebrow="Launch" title="Launch a token">One billion supply in a dedicated Uniswap v4 pool, with launch liquidity locked. Rather talk it through? Ask the <Link href="/chat" className="link text-fg">agent</Link>.</PageHead>
-      <div className="mb-6"><Note>Launching from Bink is not open yet. You can plan a token and preview it here; nothing is uploaded, saved or sent to the chain.</Note></div>
+      <PageHead eyebrow="Launch" title="Launch a token">One billion supply in its own Uniswap v4 pool on X Layer, with the liquidity locked for good. Rather talk it through? Ask the <Link href="/chat" className="link text-fg">agent</Link>.</PageHead>
+      {!LAUNCHPAD && <div className="mb-6"><Note>The launchpad contract is not live yet. You can fill in and preview a token, but nothing will be sent.</Note></div>}
       <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
         <div className="panel grid gap-6 p-6">
           <div className="grid gap-4 sm:grid-cols-2">
@@ -48,19 +83,17 @@ export function LaunchForm(start: { name: string; symbol: string }) {
                 {logo ? <img src={logo.url} alt="Chosen logo" className="size-full object-cover" /> : "Choose"}
                 <input type="file" aria-label="Logo image" accept={TYPES.join(",")} className="sr-only" onChange={(e) => pick(e.target.files?.[0])} />
               </label>
-              <div className="min-w-0"><p className="truncate font-mono text-xs">{logo?.file ?? "No file chosen"}</p><p className={hint}>PNG, JPEG, GIF or WebP up to 5 MB.</p>{logoError && <p role="alert" className="mt-1 text-xs text-down">{logoError}</p>}</div>
+              <div className="min-w-0"><p className="truncate font-mono text-xs">{logo?.file ?? "No file chosen"}</p><p className={hint}>PNG, JPEG, GIF or WebP up to 5 MB. Bink shrinks it to a small square and stores it on chain.</p>{logoError && <p role="alert" className="mt-1 text-xs text-down">{logoError}</p>}</div>
             </div>
           </div>
-          <label><span className="eyebrow">Description</span><textarea className="field mt-1.5 min-h-20" rows={3} maxLength={500} placeholder="What's the story?" /></label>
-          <details open className="rounded-md border border-line p-4"><summary className="text-sm font-semibold">Socials (optional)</summary><div className="mt-4 grid gap-3 sm:grid-cols-2">{SOCIALS.map((s) => <input key={s} className="field" aria-label={s} placeholder={s} />)}</div></details>
+          <label><span className="eyebrow">Description</span><textarea className="field mt-1.5 min-h-20" rows={3} maxLength={500} placeholder="What's the story?" value={description} onChange={(e) => setDescription(e.target.value)} /></label>
+          <details open className="rounded-md border border-line p-4"><summary className="text-sm font-semibold">Socials (optional)</summary><div className="mt-4 grid gap-3 sm:grid-cols-2">{SOCIALS.map(([k, s]) => <input key={k} className="field" type="url" maxLength={200} aria-label={s} placeholder={s} value={socials[k] ?? ""} onChange={(e) => setSocials({ ...socials, [k]: e.target.value })} />)}</div></details>
           <details open className="rounded-md border border-line p-4">
             <summary className="text-sm font-semibold">Fees</summary>
             <label className="mt-4 block"><span className="eyebrow">Fee recipient</span><input className="field mt-1.5 font-mono" placeholder={address || "0x…"} value={recipient} onChange={(e) => setRecipient(e.target.value.trim())} /></label>
-            <p className={hint}>Gets the creator share of each trade. Leave empty to use your own wallet.</p>
-            <fieldset className="mt-5"><legend className="eyebrow">Trading fee</legend><div className="mt-1.5 grid grid-cols-5 gap-1 rounded-md bg-panel2 p-1">{[1, 2, 3, 5, 10].map((f) => <button type="button" key={f} aria-pressed={fee === f} onClick={() => setFee(f)} className={`rounded-[3px] py-1.5 text-sm font-semibold ${fee === f ? "bg-bg" : "text-muted hover:text-fg"}`}>{f}%</button>)}</div></fieldset>
-            <p className={hint}>Taken from every buy and sell. It is set at launch and can only go down.</p>
-            <label className="mt-5 block"><span className="eyebrow">Anti-snipe</span><select className="field mt-1.5">{["Off", "5 seconds", "10 seconds", "30 seconds", "1 minute", "5 minutes", "15 minutes", "30 minutes"].map((o) => <option key={o}>{o}</option>)}</select></label>
-            <p className={hint}>Early buys pay a steep fee that falls to the normal rate over this window.</p>
+            <p className={hint}>Gets 80% of the fee on each trade. Bink keeps 20%. Leave empty to use your own wallet.</p>
+            <fieldset className="mt-5"><legend className="eyebrow">Trading fee</legend><div className="mt-1.5 grid grid-cols-5 gap-1 rounded-md bg-panel2 p-1">{FEES.map((f) => <button type="button" key={f} aria-pressed={fee === f} onClick={() => setFee(f)} className={`rounded-[3px] py-1.5 text-sm font-semibold ${fee === f ? "bg-bg" : "text-muted hover:text-fg"}`}>{f}%</button>)}</div></fieldset>
+            <p className={hint}>Taken from every buy and sell. It is set at launch and never changes.</p>
           </details>
         </div>
         <div className="grid gap-4">
@@ -71,10 +104,10 @@ export function LaunchForm(start: { name: string; symbol: string }) {
             <p className="mt-2 flex justify-between text-xs text-muted"><span>{fee}% fee</span><span>0% to graduation</span></p>
           </section>
           <section className="panel p-5">
-            <label><span className="eyebrow">First buy (HYPE, optional)</span><input className="field mt-1.5" inputMode="decimal" placeholder="1" /></label>
+            <label><span className="eyebrow">First buy (OKB, optional)</span><input className="field mt-1.5" inputMode="decimal" placeholder="0" value={firstBuy} onChange={(e) => setFirstBuy(e.target.value.replace(",", ".").trim())} /></label>
             <p className={hint}>Included in the launch itself, ahead of other buyers.</p>
-            {address ? <button disabled className="btn btn-main mt-5 w-full">Launch is not open yet</button> : <button onClick={signIn} className="btn btn-main mt-5 w-full">Sign in</button>}
-            <p className={hint} aria-live="polite">{next || "Everything needed is filled in."}</p>
+            {address ? <button onClick={go} disabled={busy || Boolean(next) || !LAUNCHPAD} className="btn btn-main mt-5 w-full">{!LAUNCHPAD ? "Launchpad not live yet" : busy ? "Launching…" : "Launch token"}</button> : <button onClick={signIn} className="btn btn-main mt-5 w-full">Sign in</button>}
+            <p className={hint} aria-live="polite">{next || note || "Launching is final: the name, logo, links and fee cannot be edited later."}</p>
           </section>
         </div>
       </div>
