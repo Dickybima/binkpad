@@ -11,7 +11,7 @@ import { Chart } from "./Chart";
 import { TradePanel } from "./TradePanel";
 import { Avatar, Page, Stats } from "./ui";
 
-const SOCIAL = { twitter: "X", telegram: "Telegram", discord: "Discord", website: "Website", farcaster: "Farcaster" };
+const SOCIAL = { twitter: "X", telegram: "Telegram", website: "Website" };
 
 function CopyButton({ value, children, className }: { value: () => string; children: React.ReactNode; className: string }) {
   const [done, setDone] = useState(false);

@@ -1,6 +1,6 @@
 import type { Address } from "viem";
 
-export type Socials = Partial<Record<"twitter" | "telegram" | "discord" | "website" | "farcaster", string>>;
+export type Socials = Partial<Record<"twitter" | "telegram" | "website", string>>;
 
 export type Token = {
   address: Address;

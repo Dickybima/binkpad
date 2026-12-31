@@ -2,7 +2,7 @@ import { hexToBytes, stringToHex, type Hex } from "viem";
 import { safeUrl } from "./format.ts";
 import type { Socials } from "./types.ts";
 
-export const SOCIAL_KEYS = ["twitter", "telegram", "website", "discord", "farcaster"] as const;
+export const SOCIAL_KEYS = ["twitter", "telegram", "website"] as const;
 export type Metadata = { description: string; image: string; socials: Socials };
 
 export function encodeMetadata(m: Metadata): Hex {

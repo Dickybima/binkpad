@@ -12,7 +12,7 @@ import { isAddress, safeUrl } from "@/lib/format";
 import { Avatar, Note, Page, PageHead } from "./ui";
 import { useWallet } from "./Wallet";
 
-const SOCIALS: [(typeof SOCIAL_KEYS)[number], string][] = [["twitter", "X profile URL"], ["telegram", "Telegram URL"], ["website", "Website URL"], ["discord", "Discord URL"], ["farcaster", "Farcaster URL"]];
+const SOCIALS: [(typeof SOCIAL_KEYS)[number], string][] = [["twitter", "X profile URL"], ["telegram", "Telegram URL"], ["website", "Website URL"]];
 const TYPES = ["image/png", "image/jpeg", "image/gif", "image/webp"];
 
 export function LaunchForm(start: { name: string; symbol: string }) {
@@ -87,7 +87,7 @@ export function LaunchForm(start: { name: string; symbol: string }) {
             </div>
           </div>
           <label><span className="eyebrow">Description</span><textarea className="field mt-1.5 min-h-20" rows={3} maxLength={500} placeholder="What's the story?" value={description} onChange={(e) => setDescription(e.target.value)} /></label>
-          <details open className="rounded-md border border-line p-4"><summary className="text-sm font-semibold">Socials (optional)</summary><div className="mt-4 grid gap-3 sm:grid-cols-2">{SOCIALS.map(([k, s]) => <input key={k} className="field" type="url" maxLength={200} aria-label={s} placeholder={s} value={socials[k] ?? ""} onChange={(e) => setSocials({ ...socials, [k]: e.target.value })} />)}</div></details>
+          <details open className="rounded-md border border-line p-4"><summary className="text-sm font-semibold">Socials (optional)</summary><div className="mt-4 grid gap-3 sm:grid-cols-3">{SOCIALS.map(([k, s]) => <input key={k} className="field" type="url" maxLength={200} aria-label={s} placeholder={s} value={socials[k] ?? ""} onChange={(e) => setSocials({ ...socials, [k]: e.target.value })} />)}</div></details>
           <details open className="rounded-md border border-line p-4">
             <summary className="text-sm font-semibold">Fees</summary>
             <label className="mt-4 block"><span className="eyebrow">Fee recipient</span><input className="field mt-1.5 font-mono" placeholder={address || "0x…"} value={recipient} onChange={(e) => setRecipient(e.target.value.trim())} /></label>
