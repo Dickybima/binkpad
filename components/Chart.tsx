@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { candles, defaultView, firstShown, pan, zoom, type View } from "@/lib/candles";
 import { amount, price } from "@/lib/format";
 import type { TokenDetail, Trade } from "@/lib/types";
+import { useT } from "./Lang";
 
 const STEPS: [string, number][] = [["1m", 60], ["5m", 300], ["15m", 900], ["1h", 3600], ["4h", 14400], ["1d", 86400]];
 // Same as --color-up and --color-down, which the theme only inlines into utility classes.
@@ -11,6 +12,7 @@ const UP = "#16c784", DOWN = "#f6465d";
 const H = 330, RIGHT = 88, BOTTOM = 26;
 
 export function Chart({ token, trades }: { token: TokenDetail; trades: Trade[] }) {
+  const tr = useT();
   // Draw at the real pixel width so labels stay readable on phones.
   const [W, setW] = useState(720);
   const box = useRef<HTMLDivElement>(null);
@@ -84,23 +86,23 @@ export function Chart({ token, trades }: { token: TokenDetail; trades: Trade[] }
   return (
     <section className="panel p-4"><div ref={box}>
       <div className="flex items-center justify-between">
-        <h2 className="eyebrow font-normal!">Price chart</h2>
-        <button className="chip font-mono" onClick={() => setInUsd(!inUsd)} aria-label={`Show price in ${inUsd ? token.quote : "USD"}`}>{inUsd ? "USD" : token.quote} ⇄</button>
+        <h2 className="eyebrow font-normal!">{tr("Price chart")}</h2>
+        <button className="chip font-mono" onClick={() => setInUsd(!inUsd)} aria-label={tr(`Show price in ${inUsd ? token.quote : "USD"}`)}>{inUsd ? "USD" : token.quote} ⇄</button>
       </div>
       <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
-      <div role="group" aria-label="Candle length" className="flex gap-1">
+      <div role="group" aria-label={tr("Candle length")} className="flex gap-1">
         {STEPS.map(([name, s]) => <button key={name} aria-pressed={s === step} onClick={() => { setStep(s); setHover(null); setView(null); }} className={`rounded-[3px] px-2.5 py-1 text-xs ${s === step ? "bg-panel2" : "text-muted hover:text-fg"}`}>{name}</button>)}
       </div>
-      {last && <div role="group" aria-label="Zoom" className="flex gap-1">
-        {custom && <button onClick={() => { setView(null); setHover(null); }} className="chip">Reset</button>}
-        <button aria-label="Zoom out" title="Zoom out" onClick={() => change((v) => zoom(all.length, v, 1.4))} className="chip"><Minus size={14} /></button>
-        <button aria-label="Zoom in" title="Zoom in" onClick={() => change((v) => zoom(all.length, v, 1 / 1.4))} className="chip"><Plus size={14} /></button>
+      {last && <div role="group" aria-label={tr("Zoom")} className="flex gap-1">
+        {custom && <button onClick={() => { setView(null); setHover(null); }} className="chip">{tr("Reset")}</button>}
+        <button aria-label={tr("Zoom out")} title={tr("Zoom out")} onClick={() => change((v) => zoom(all.length, v, 1.4))} className="chip"><Minus size={14} /></button>
+        <button aria-label={tr("Zoom in")} title={tr("Zoom in")} onClick={() => change((v) => zoom(all.length, v, 1 / 1.4))} className="chip"><Plus size={14} /></button>
       </div>}
       </div>
-      {!last ? <p className="grid h-64 place-items-center text-sm text-muted">No trades to draw yet. New ones take a minute or two to show up.</p> : (
+      {!last ? <p className="grid h-64 place-items-center text-sm text-muted">{tr("No trades to draw yet. New ones take a minute or two to show up.")}</p> : (
         <>
           <p className="mt-3 truncate font-mono text-[0.68rem] text-muted">{time(shown.t)} UTC · O {label(shown.o)} · H {label(shown.h)} · L {label(shown.l)} · C {label(shown.c)}</p>
-          <svg ref={svg} viewBox={`0 0 ${W} ${H}`} className="mt-2 w-full cursor-grab touch-pan-y select-none font-mono text-[11px] active:cursor-grabbing" role="img" aria-label={`Price from ${label(data[0].o)} to ${label(last.c)} over the most recent trades`}
+          <svg ref={svg} viewBox={`0 0 ${W} ${H}`} className="mt-2 w-full cursor-grab touch-pan-y select-none font-mono text-[11px] active:cursor-grabbing" role="img" aria-label={tr(`Price from ${label(data[0].o)} to ${label(last.c)} over the most recent trades`)}
             onPointerDown={(e) => { if (e.button) return; e.currentTarget.setPointerCapture(e.pointerId); if (fingers.current.size < 2) fingers.current.set(e.pointerId, e.clientX); }}
             onPointerMove={move} onPointerUp={lift} onPointerCancel={lift} onPointerLeave={() => setHover(null)}>
             {[0.1, 0.3, 0.5, 0.7, 0.9].map((f) => { const v = max + pad - f * (max - min + 2 * pad); return <g key={f}><line x1={0} x2={W - RIGHT} y1={y(v)} y2={y(v)} stroke="#29292f" strokeDasharray="2 4" />{Math.abs(y(v) - lastY) > 16 && <text x={W - RIGHT + 8} y={y(v) + 4} fill="#8f897c">{label(v)}</text>}</g>; })}
@@ -109,7 +111,7 @@ export function Chart({ token, trades }: { token: TokenDetail; trades: Trade[] }
             {lastY >= 0 && lastY <= H - BOTTOM && <><line x1={0} x2={plot} y1={lastY} y2={lastY} stroke={color(last)} strokeDasharray="1 3" />
             <rect x={plot} y={lastY - 9} width={RIGHT} height={18} fill={color(last)} /><text x={plot + 8} y={lastY + 4} fill="#0b0b0d">{label(last.c)}</text></>}
           </svg>
-          <p className="mt-2 text-xs text-muted">Built from the {trades.length} most recent trades. Scroll or pinch to zoom, drag to move.</p>
+          <p className="mt-2 text-xs text-muted">{tr(`Built from the ${trades.length} most recent trades. Scroll or pinch to zoom, drag to move.`)}</p>
         </>
       )}
     </div></section>

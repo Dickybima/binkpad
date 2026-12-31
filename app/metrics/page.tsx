@@ -1,10 +1,11 @@
-import type { Metadata } from "next";
+import { titled } from "@/lib/serverLang";
+import { T } from "@/components/Lang";
 import { Page, PageHead, Problem, Stats } from "@/components/ui";
 import { count, usd } from "@/lib/format";
 import { getStats, launches, WINDOW } from "@/lib/market";
 
 export const dynamic = "force-dynamic";
-export const metadata: Metadata = { title: "Metrics" };
+export const generateMetadata = titled("Metrics");
 
 export default async function Metrics() {
   const data = await Promise.all([getStats(), launches()]).catch(() => null);
@@ -39,7 +40,7 @@ export default async function Metrics() {
       ]} />
       {total > 0 && bars.length > 1 && (
         <section className="panel mt-6 p-5">
-          <h2 className="eyebrow font-normal!">Launches per hour, UTC</h2>
+          <h2 className="eyebrow font-normal!"><T>Launches per hour, UTC</T></h2>
           <ol className="mt-6 flex h-52 items-end gap-1.5">
             {bars.map((b) => (
               <li key={b.label} className="flex h-full min-w-0 flex-1 flex-col justify-end text-center">
@@ -49,7 +50,7 @@ export default async function Metrics() {
               </li>
             ))}
           </ol>
-          <p className="mt-4 text-xs text-muted">The last bar is the current hour, still in progress.</p>
+          <p className="mt-4 text-xs text-muted"><T>The last bar is the current hour, still in progress.</T></p>
         </section>
       )}
     </Page>

@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { Feed } from "@/components/Feed";
+import { T } from "@/components/Lang";
 import { AskBox, Discover } from "@/components/Home";
 import { Logo } from "@/components/Logo";
 import { Stats } from "@/components/ui";
@@ -27,10 +28,10 @@ export default async function Home() {
         <div className="mx-auto flex max-w-[74rem] items-start justify-between gap-8 px-4 py-12 sm:px-8 sm:py-20">
           <div className="w-full max-w-3xl">
             <h1 className="text-4xl sm:text-6xl sm:leading-[1.08]">
-              Ask to trade.<br />
-              <span className="inline-block bg-acid px-2 pb-1 text-bg">Say it to launch.</span>
+              <T>Ask to trade.</T><br />
+              <span className="inline-block bg-acid px-2 pb-1 text-bg"><T>Say it to launch.</T></span>
             </h1>
-            <p className="mt-5 max-w-xl text-muted sm:text-lg sm:leading-7">Bink is an onchain agent that digs into tokens, prices your trades and launches tokens on X Layer, all from one message.</p>
+            <p className="mt-5 max-w-xl text-muted sm:text-lg sm:leading-7"><T>Bink is an onchain agent that digs into tokens, prices your trades and launches tokens on X Layer, all from one message.</T></p>
             <AskBox />
             <div className="mt-10">
               <Stats cols={3} items={[["Tokens", stats ? count(stats.total) : "n/a"], ["Today", stats ? count(stats.today) : "n/a"], ["OKB", usd(stats?.okbUsd ?? null)]]} />
@@ -46,31 +47,31 @@ export default async function Home() {
         <Discover initial={fresh} />
 
         <section className="mt-24">
-          <h2 className="eyebrow font-normal!">How a launch works</h2>
+          <h2 className="eyebrow font-normal!"><T>How a launch works</T></h2>
           <ol className="mt-3 grid gap-px overflow-hidden rounded-md border border-line bg-line sm:grid-cols-2 lg:grid-cols-4">
             {STEPS.map(([title, text], i) => (
               <li key={title} className="bg-panel p-6">
                 <span className="font-mono text-sm text-acid">0{i + 1}</span>
-                <h3 className="mt-3 text-xl">{title}</h3>
-                <p className="mt-2 text-sm leading-relaxed text-muted">{text}</p>
+                <h3 className="mt-3 text-xl"><T>{title}</T></h3>
+                <p className="mt-2 text-sm leading-relaxed text-muted"><T>{text}</T></p>
               </li>
             ))}
           </ol>
           <dl className="mt-6 grid grid-cols-2 gap-4 lg:grid-cols-4">
             {FACTS.map(([k, v]) => (
-              <div key={k} className="panel p-5"><dt className="eyebrow">{k}</dt><dd className="mt-1.5 font-display text-lg font-bold">{v}</dd></div>
+              <div key={k} className="panel p-5"><dt className="eyebrow"><T>{k}</T></dt><dd className="mt-1.5 font-display text-lg font-bold"><T>{v}</T></dd></div>
             ))}
           </dl>
         </section>
 
         <section className="panel raised mt-16 flex flex-wrap items-center justify-between gap-6 p-8">
           <div>
-            <h2 className="text-3xl">Ready when you are.</h2>
-            <p className="mt-2 text-muted">Ask about a token, or put your own on X Layer.</p>
+            <h2 className="text-3xl"><T>Ready when you are.</T></h2>
+            <p className="mt-2 text-muted"><T>Ask about a token, or put your own on X Layer.</T></p>
           </div>
-          <div className="flex gap-3"><Link href="/chat" className="btn btn-main">Open chat</Link><Link href="/launch" className="btn btn-line">Launch a token</Link></div>
+          <div className="flex gap-3"><Link href="/chat" className="btn btn-main"><T>Open chat</T></Link><Link href="/launch" className="btn btn-line"><T>Launch a token</T></Link></div>
         </section>
-        <p className="mt-10 text-center font-mono text-[0.7rem] text-muted">Tokens are speculative and can lose all their value. Nothing on Bink is financial advice.</p>
+        <p className="mt-10 text-center font-mono text-[0.7rem] text-muted"><T>Tokens are speculative and can lose all their value. Nothing on Bink is financial advice.</T></p>
       </div>
     </>
   );

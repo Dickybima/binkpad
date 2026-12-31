@@ -1,6 +1,6 @@
-import type { Metadata } from "next";
+import { titled } from "@/lib/serverLang";
 import { LaunchForm } from "@/components/LaunchForm";
-export const metadata: Metadata = { title: "Launch a token" };
+export const generateMetadata = titled("Launch a token");
 export default async function Page({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const p = await searchParams;
   const text = (v: unknown) => (typeof v === "string" ? v : "");

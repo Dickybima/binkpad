@@ -9,6 +9,7 @@ import { Official } from "./Official";
 import { Logo } from "./Logo";
 import { Avatar } from "./ui";
 import { useWallet } from "./Wallet";
+import { useT } from "./Lang";
 
 const IDEAS = [
   ["Trending", "What's trending on the launchpad right now?"],
@@ -21,6 +22,7 @@ const IDEAS = [
 type Message = { me: true; text: string } | ({ me: false } & AgentReply);
 
 export function Chat({ first }: { first: string }) {
+  const tr = useT();
   const { address } = useWallet();
   const [log, setLog] = useState<Message[]>([]);
   const [text, setText] = useState("");
@@ -60,26 +62,26 @@ export function Chat({ first }: { first: string }) {
       {log.length === 0 && !first ? (
         <div className="mx-auto w-full max-w-2xl flex-1 pb-8 pt-16 text-center sm:pt-24">
           <Logo size={52} className="mx-auto" />
-          <h1 className="mt-6 text-3xl sm:text-4xl">What&apos;s the plan today?</h1>
-          <p className="mt-3 text-sm text-muted">Look up tokens, price a trade or start a launch. Nothing moves without your wallet.</p>
+          <h1 className="mt-6 text-3xl sm:text-4xl">{tr("What's the plan today?")}</h1>
+          <p className="mt-3 text-sm text-muted">{tr("Look up tokens, price a trade or start a launch. Nothing moves without your wallet.")}</p>
           <div className="mt-8 grid gap-2 sm:grid-cols-2">
             {IDEAS.map(([tag, prompt]) => (
-              <button key={tag} onClick={() => send(prompt)} className="panel flex flex-col items-center justify-center gap-2 px-5 py-4 text-sm text-fg/80 hover:border-muted hover:text-fg">
-                <span className="rounded-[3px] bg-panel2 px-1.5 py-0.5 font-mono text-[0.65rem] font-bold uppercase tracking-wider text-acid">{tag}</span>{prompt}
+              <button key={tag} onClick={() => send(tr(prompt))} className="panel flex flex-col items-center justify-center gap-2 px-5 py-4 text-sm text-fg/80 hover:border-muted hover:text-fg">
+                <span className="rounded-[3px] bg-panel2 px-1.5 py-0.5 font-mono text-[0.65rem] font-bold uppercase tracking-wider text-acid">{tr(tag)}</span>{tr(prompt)}
               </button>
             ))}
           </div>
         </div>
       ) : (
         <div aria-live="polite" className="flex flex-1 flex-col gap-6 py-10">
-          <h1 className="sr-only">Chat with Bink</h1>
+          <h1 className="sr-only">{tr("Chat with Bink")}</h1>
           {log.map((m, i) => m.me ? (
             <p key={i} className="ml-auto max-w-[85%] whitespace-pre-wrap break-words rounded-md bg-accent px-4 py-2.5 text-[0.95rem] text-bg">{m.text}</p>
           ) : (
             <div key={i} className="flex gap-3">
               <Logo size={28} className="mt-0.5 shrink-0" />
               <div className="min-w-0 flex-1">
-                <p className="break-words text-[0.95rem] leading-relaxed">{m.text}</p>
+                <p className="break-words text-[0.95rem] leading-relaxed">{tr(m.text)}</p>
                 {Boolean(m.tokens?.length) && (
                   <div className="mt-3 grid gap-2">
                     {m.tokens!.map((t) => (
@@ -91,18 +93,18 @@ export function Chat({ first }: { first: string }) {
                     ))}
                   </div>
                 )}
-                {m.link && <Link href={m.link.href} className="btn btn-main mt-3">{m.link.label}</Link>}
+                {m.link && <Link href={m.link.href} className="btn btn-main mt-3">{tr(m.link.label)}</Link>}
               </div>
             </div>
           ))}
-          {busy && <p className="animate-pulse pl-9 font-mono text-sm text-muted">checking the chain…</p>}
+          {busy && <p className="animate-pulse pl-9 font-mono text-sm text-muted">{tr("checking the chain…")}</p>}
           <div ref={end} className="scroll-mb-28" />
         </div>
       )}
       <form onSubmit={(e) => { e.preventDefault(); if (!busy) void send(text); }} className="sticky bottom-0 bg-bg pb-4 pt-2">
         <div className="panel raised flex items-center gap-3 py-2 pl-4 pr-2.5 focus-within:border-accent">
-          <input value={text} onChange={(e) => setText(e.target.value)} maxLength={2000} aria-label="Message" placeholder="Ask Bink anything" className="min-w-0 flex-1 bg-transparent text-[0.95rem] outline-none placeholder:text-muted" />
-          <button aria-label="Send" disabled={busy || !text.trim()} className="btn btn-main size-10 p-0!"><ArrowUp size={17} /></button>
+          <input value={text} onChange={(e) => setText(e.target.value)} maxLength={2000} aria-label={tr("Message")} placeholder={tr("Ask Bink anything")} className="min-w-0 flex-1 bg-transparent text-[0.95rem] outline-none placeholder:text-muted" />
+          <button aria-label={tr("Send")} disabled={busy || !text.trim()} className="btn btn-main size-10 p-0!"><ArrowUp size={17} /></button>
         </div>
       </form>
     </div>

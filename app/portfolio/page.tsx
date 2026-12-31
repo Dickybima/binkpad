@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import { titled } from "@/lib/serverLang";
 import { Portfolio } from "@/components/Account";
-export const metadata: Metadata = { title: "Wallet" };
+export const generateMetadata = titled("Wallet");
 export default function Page() { return <Portfolio />; }

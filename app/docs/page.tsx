@@ -1,15 +1,13 @@
-import type { Metadata } from "next";
+import { getLang, titled } from "@/lib/serverLang";
+import { SECTIONS_ZH } from "./zh";
+import { Table, type Section } from "./parts";
 import Link from "next/link";
 import { Note, Page, PageHead } from "@/components/ui";
 import { OFFICIAL_WALLET } from "@/lib/official";
 import { X_URL, CHAIN } from "@/lib/config";
-export const metadata: Metadata = { title: "Docs" };
+export const generateMetadata = titled("Docs");
 
-function Table({ head, rows }: { head: string[]; rows: React.ReactNode[][] }) {
-  return <div className="my-5 overflow-x-auto rounded-md border border-line"><table className="w-full min-w-[30rem] text-left text-sm"><thead className="bg-panel"><tr>{head.map((h) => <th key={h} className="eyebrow px-4 py-3 font-normal">{h}</th>)}</tr></thead><tbody className="divide-y divide-line border-t border-line">{rows.map((r, i) => <tr key={i}>{r.map((c, j) => <td key={j} className="px-4 py-3 text-fg/85">{c}</td>)}</tr>)}</tbody></table></div>;
-}
-
-const SECTIONS: { group: string; id: string; title: string; body: React.ReactNode }[] = [
+const SECTIONS_EN: Section[] = [
   { group: "Getting started", id: "intro", title: "Introduction", body: <>
     <p>Bink is a chat first token launchpad on {CHAIN.name}. Every token opens in its own pool, paired with WOKB, USDG, USDC, USDe, USDT, xETH, xBTC or xSOL.</p>
     <Table head={["Page", "What it does today"]} rows={[
@@ -40,13 +38,15 @@ const SECTIONS: { group: string; id: string; title: string; body: React.ReactNod
     <li>Anyone can launch a token under any name. A listing here is not an endorsement.</li></ul> },
 ];
 
-export default function Docs() {
+export default async function Docs() {
+  const zh = (await getLang()) === "zh";
+  const SECTIONS = zh ? SECTIONS_ZH : SECTIONS_EN;
   const groups = [...new Set(SECTIONS.map((s) => s.group))];
   return (
     <Page>
-      <PageHead eyebrow="Documentation" title="How Bink works">What you can do today, how the launchpad prices tokens, and how your wallet stays in control.</PageHead>
+      <PageHead eyebrow="Documentation" title={zh ? "Bink 如何运作" : "How Bink works"}>{zh ? "现在能做什么、发射台如何定价，以及你的钱包如何始终由你掌控。" : "What you can do today, how the launchpad prices tokens, and how your wallet stays in control."}</PageHead>
       <div className="grid gap-10 lg:grid-cols-[13rem_minmax(0,1fr)]">
-        <nav aria-label="On this page" className="hidden self-start lg:sticky lg:top-8 lg:block">{groups.map((g) => <div key={g} className="mb-5"><p className="eyebrow mb-2">{g}</p>{SECTIONS.filter((s) => s.group === g).map((s) => <a key={s.id} href={`#${s.id}`} className="block rounded-md px-3 py-1.5 text-sm text-muted hover:bg-panel2 hover:text-fg">{s.title}</a>)}</div>)}</nav>
+        <nav aria-label={zh ? "本页目录" : "On this page"} className="hidden self-start lg:sticky lg:top-8 lg:block">{groups.map((g) => <div key={g} className="mb-5"><p className="eyebrow mb-2">{g}</p>{SECTIONS.filter((s) => s.group === g).map((s) => <a key={s.id} href={`#${s.id}`} className="block rounded-md px-3 py-1.5 text-sm text-muted hover:bg-panel2 hover:text-fg">{s.title}</a>)}</div>)}</nav>
         <div className="docs min-w-0 max-w-3xl">{SECTIONS.map((s) => <section key={s.id}><h2 id={s.id}>{s.title}</h2>{s.body}</section>)}</div>
       </div>
     </Page>

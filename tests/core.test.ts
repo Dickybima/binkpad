@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { candles, defaultView, firstShown, pan, zoom } from "../lib/candles.ts";
@@ -9,6 +10,8 @@ import { readQuote } from "../lib/uniswap.ts";
 import { officialStatus, OFFICIAL_WALLET } from "../lib/official.ts";
 import { readSwap, SWAP_TOPIC } from "../lib/swaps.ts";
 import { parseIntent } from "../lib/intent.ts";
+import { pickLang, translate } from "../lib/i18n.ts";
+import { zh as zhText } from "../lib/zh.ts";
 
 test("prices keep four significant digits without exponents", () => {
   assert.equal(price(0.0007721423), "$0.0007721");
@@ -138,4 +141,46 @@ test("swap logs read as buys and sells in the pair currency", () => {
   const log = (quote: bigint, tokens: bigint) => ({ topics: [SWAP_TOPIC, id, `0x${"0".repeat(64)}` as const], data: `0x${[quote, tokens, 1n, 1n, 0n, 0n].map(word).join("")}` as const, blockNumber: "0x1" as const, transactionHash: id });
   assert.deepEqual(readSwap(log(-5_000_000n, 2n * 10n ** 18n), 6), { pool: id, side: "buy", quote: 5, tokens: 2 });
   assert.deepEqual(readSwap(log(3n * 10n ** 18n, -(10n ** 18n)), 18), { pool: id, side: "sell", quote: 3, tokens: 1 });
+});
+
+test("Chinese requests mean the same as English ones", () => {
+  const same: [string, string][] = [
+    ["今天有哪些热门代币？", "What's trending today?"], ["看看最新的代币", "Show me the newest tokens"], ["现在发射台上有哪些热门代币？", "What's trending on the launchpad right now?"],
+    ["用 1 OKB 买市值最高的代币", "Buy 1 OKB of the top token"], ["用 0.5 OKB 买最新的代币", "Buy 0.5 OKB of the newest token"], ["买 20 美元的 $BINK", "Buy $20 of $BINK"], ["用1okb买$BINK", "Buy 1 OKB of $BINK"], ["买20美元的BINK", "Buy $20 of BINK"],
+    ["发行 Binkpad，代码 BINK", "Launch Binkpad, ticker BINK"], ["发行一个叫 Binkpad 的代币，代码 BINK", "Launch a token called Binkpad, ticker BINK"], ["帮我发行一个叫Binkpad的代币，代码是BINK", "Launch Binkpad, ticker BINK"],
+    ["我能领取多少手续费？", "How much can I claim in fees?"], ["我能领取多少创作者手续费？", "How much can I claim in creator fees?"], ["我的钱包里有什么？", "What's in my wallet?"],
+    ["卖出我的 $BINK", "Sell my $BINK"], ["$BINK 怎么样？", "How is $BINK doing?"], ["你好", "hello"],
+  ];
+  for (const [zh, en] of same) assert.deepEqual(parseIntent(zh), parseIntent(en), zh);
+  assert.deepEqual(parseIntent("发行 猫咪币，代码 CAT"), { kind: "launch", name: "猫咪币", symbol: "CAT" });
+  assert.deepEqual(parseIntent("卖掉 BINK"), { kind: "sell", target: "BINK" });
+});
+
+test("messages made elsewhere are translated with their values", () => {
+  assert.equal(translate("zh", "Not enough WOKB in this wallet."), "此钱包中的 WOKB 不足。");
+  assert.equal(translate("zh", "The X profile URL must start with https://"), "X 主页链接必须以 https:// 开头");
+  assert.equal(translate("zh", "Launched 5m ago"), "发行于 5 分钟前");
+  const reply = translate("zh", "Careful: this uses the Bink name but it is not Bink's token. Trade trades at $1, up 5.0% in 24 hours. Market cap $1.00K, 24 hour volume n/a. Launched 5m ago. Tickers are not unique, so check the contract address before acting.");
+  assert.equal(reply, "注意：它使用了 Bink 的名称，但不是 Bink 的代币。Trade 当前价格 $1，24 小时上涨 5.0%。市值 $1.00K，24 小时成交量 暂无。发行于 5 分钟前。代码可能重复，操作前请核对合约地址。");
+  assert.equal(translate("zh", "Moon Cat"), "Moon Cat");
+  assert.equal(translate("en", "Sign in"), "Sign in");
+  assert.equal(pickLang(undefined, "zh-TW,zh;q=0.9,en;q=0.8"), "zh");
+  assert.equal(pickLang(undefined, "id-ID,id;q=0.9,en;q=0.8"), "en");
+  assert.equal(pickLang("en", "zh-CN"), "en");
+});
+
+test("every message and chat reply in lib has a Chinese version, with the same values", () => {
+  for (const [en, zh] of Object.entries(zhText)) {
+    const names = (s: string) => new Set([...s.matchAll(/\{=?(\w+)\}/g)].map((m) => m[1]));
+    assert.deepEqual([...names(zh)].sort(), [...names(en)].sort(), en);
+  }
+  const missing: string[] = [];
+  for (const file of ["lib/actions.ts", "lib/agent.ts", "lib/chain.ts", "lib/logoFile.ts", "lib/rpc.ts", "lib/market.ts", "lib/useLive.ts", "components/Wallet.tsx", "components/Trade.tsx", "components/LaunchForm.tsx", "components/Account.tsx"]) {
+    const code = readFileSync(new URL(`../${file}`, import.meta.url), "utf8");
+    for (const m of code.matchAll(/(?:Error\(|say\(|setNote\(|setState\(|tr\(|text: |label: )(?:[^"`\n?]*\? )?("[^"\n]+"|`[^`\n]+`)/g)) {
+      const text = m[1].slice(1, -1).replace("${side}", "buy").replace("${caution(t)}", "").replace("${change}", "").replace(/token\$\{f\.tokens.*?"s"\}/, "tokens").replace(/\$\{CHAIN\.name\}/g, "X Layer").replace(/\$\{[^{}]*(\{[^{}]*\}[^{}]*)*\}/g, "X");
+      if (!text.includes("≈") && translate("zh", text) === text) missing.push(`${file}: ${text}`);
+    }
+  }
+  assert.deepEqual(missing, []);
 });

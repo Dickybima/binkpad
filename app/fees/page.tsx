@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import { titled } from "@/lib/serverLang";
 import { FeesView } from "@/components/Account";
-export const metadata: Metadata = { title: "Creator fees" };
+export const generateMetadata = titled("Creator fees");
 export default function Page() { return <FeesView />; }

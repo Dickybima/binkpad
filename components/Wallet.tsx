@@ -7,6 +7,7 @@ import type { Receipt, Send } from "@/lib/actions";
 import { CHAIN } from "@/lib/config";
 import { ethCall, rpc } from "@/lib/rpc";
 import type { Known, Session } from "./PrivyBridge";
+import { useLang, useT } from "./Lang";
 
 type Provider = { request(args: { method: string; params?: unknown[] }): Promise<unknown> };
 type Ctx = {
@@ -61,6 +62,8 @@ async function waitFor(hash: `0x${string}`): Promise<Receipt> {
 }
 
 export function WalletProvider({ children }: { children: React.ReactNode }) {
+  const tr = useT();
+  const lang = useLang();
   const [session, setSession] = useState<Session | null>(null);
   const [chosen, setKnown] = useState<Known | null>(null);
   const [load, setLoad] = useState(false);
@@ -134,17 +137,17 @@ export function WalletProvider({ children }: { children: React.ReactNode }) {
       <dialog ref={dialog} aria-labelledby="signin-title" onClick={(e) => e.target === e.currentTarget && e.currentTarget.close()} className="panel raised m-auto w-[min(92vw,24rem)] p-0 text-fg backdrop:bg-black/70">
         <div className="p-6">
           <div className="flex items-center justify-between">
-            <h2 id="signin-title" className="text-xl">Sign in to Bink</h2>
-            <button onClick={() => dialog.current?.close()} aria-label="Close" className="text-muted hover:text-fg"><X size={18} /></button>
+            <h2 id="signin-title" className="text-xl">{tr("Sign in to Bink")}</h2>
+            <button onClick={() => dialog.current?.close()} aria-label={tr("Close")} className="text-muted hover:text-fg"><X size={18} /></button>
           </div>
           <div className="mt-5 grid gap-3">
-            <button disabled={!ready} onClick={() => via("connect")} className="btn btn-main py-3!"><Wallet size={17} />Connect a wallet</button>
-            <button disabled={!ready} onClick={() => via("email")} className="btn btn-line py-3!"><Mail size={17} />Continue with email</button>
+            <button disabled={!ready} onClick={() => via("connect")} className="btn btn-main py-3!"><Wallet size={17} />{tr("Connect a wallet")}</button>
+            <button disabled={!ready} onClick={() => via("email")} className="btn btn-line py-3!"><Mail size={17} />{tr("Continue with email")}</button>
           </div>
-          <p className="mt-4 text-xs leading-relaxed text-muted">{ready ? "No wallet yet? Email makes one for you. You approve every transaction, and Bink never asks for a seed phrase." : slow ? "Sign in did not load. Turn off any ad blocker for this site, then reload the page." : "Loading sign in…"}</p>
+          <p className="mt-4 text-xs leading-relaxed text-muted">{tr(ready ? "No wallet yet? Email makes one for you. You approve every transaction, and Bink never asks for a seed phrase." : slow ? "Sign in did not load. Turn off any ad blocker for this site, then reload the page." : "Loading sign in…")}</p>
         </div>
       </dialog>
-      {load && <PrivyBridge onChange={setSession} onConnect={onConnect} onError={onError} />}
+      {load && <PrivyBridge lang={lang} onChange={setSession} onConnect={onConnect} onError={onError} />}
     </WalletContext>
   );
 }

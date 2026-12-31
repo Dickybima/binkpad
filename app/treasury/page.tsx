@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import { titled } from "@/lib/serverLang";
 import { TreasuryView } from "@/components/Treasury";
-export const metadata: Metadata = { title: "Treasury", robots: { index: false } };
+export const generateMetadata = titled("Treasury", { robots: { index: false } });
 export default function Page() { return <TreasuryView />; }

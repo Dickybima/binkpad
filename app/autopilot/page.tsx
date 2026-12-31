@@ -1,6 +1,6 @@
-import type { Metadata } from "next";
+import { titled } from "@/lib/serverLang";
 import { Empty, Page, PageHead } from "@/components/ui";
-export const metadata: Metadata = { title: "Autopilot" };
+export const generateMetadata = titled("Autopilot");
 export default function Autopilot() {
   return (
     <Page>

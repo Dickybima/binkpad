@@ -11,8 +11,10 @@ import { erc20Abi, type Side } from "@/lib/uniswap";
 import { useLive } from "@/lib/useLive";
 import { Tabs } from "./ui";
 import { useWallet } from "./Wallet";
+import { useT } from "./Lang";
 
 export function TradePanel({ t, startSide, startAmount }: { t: TokenDetail; startSide: Side; startAmount: string }) {
+  const tr = useT();
   const { address, signIn, send } = useWallet();
   const quote = quoteOf(t.quote);
   const [side, setSide] = useState<Side>(startSide);
@@ -58,19 +60,19 @@ export function TradePanel({ t, startSide, startAmount }: { t: TokenDetail; star
   }
 
   return (
-    <section className="panel raised p-5" aria-label="Trade">
+    <section className="panel raised p-5" aria-label={tr("Trade")}>
       <Tabs label="Side" value={side} onChange={(s) => { if (busy) return; setSide(s); setText(""); setValue(""); setNote(null); }} options={[["buy", "Buy"], ["sell", "Sell"]]} />
-      <label className="mt-4 block"><span className="eyebrow">You pay ({pay})</span><input className="field mt-1.5 font-mono" inputMode="decimal" placeholder="0.0" value={text} disabled={busy} onChange={(e) => setText(e.target.value.replace(",", ".").trim())} /></label>
+      <label className="mt-4 block"><span className="eyebrow">{tr(`You pay (${pay})`)}</span><input className="field mt-1.5 font-mono" inputMode="decimal" placeholder="0.0" value={text} disabled={busy} onChange={(e) => setText(e.target.value.replace(",", ".").trim())} /></label>
       {wei !== null && (
-        <p className="mt-1.5 flex justify-between text-xs text-muted"><span>You have {fmt(Number(formatUnits(wei, payDecimals)))} {pay}</span>
-          {(side === "sell" || !isNative(quote)) && wei > 0n && <span className="flex gap-3">{[50n, 100n].map((p) => <button key={p} className="link" disabled={busy} onClick={() => setText(formatUnits((wei * p) / 100n, payDecimals))}>{p === 100n ? "All" : "Half"}</button>)}</span>}
+        <p className="mt-1.5 flex justify-between text-xs text-muted"><span>{tr(`You have ${fmt(Number(formatUnits(wei, payDecimals)))} ${pay}`)}</span>
+          {(side === "sell" || !isNative(quote)) && wei > 0n && <span className="flex gap-3">{[50n, 100n].map((p) => <button key={p} className="link" disabled={busy} onClick={() => setText(formatUnits((wei * p) / 100n, payDecimals))}>{tr(p === 100n ? "All" : "Half")}</button>)}</span>}
         </p>
       )}
-      <div className="mt-4 flex items-baseline justify-between gap-3" aria-live="polite"><span className="eyebrow">You get</span><b className="truncate font-mono text-sm">{value && !valid ? "Enter a number" : error || (loading ? "Pricing…" : data ? `${fmt(Number(data.amountOut))} ${get}` : `0 ${get}`)}</b></div>
-      <div className="mt-4 flex items-center justify-between gap-3"><span className="eyebrow">Max slippage</span><Tabs label="Max slippage" value={slippage} onChange={setSlippage} options={[["1", "1%"], ["3", "3%"], ["5", "5%"], ["10", "10%"]]} /></div>
-      {address ? <button onClick={go} disabled={busy || !valid || text !== value || !data} className="btn btn-main mt-4 w-full">{busy ? "Working…" : `${side === "buy" ? "Buy" : "Sell"} $${t.symbol}`}</button> : <button onClick={signIn} className="btn btn-main mt-4 w-full">Sign in to trade</button>}
-      {note && <p role="status" className="mt-3 break-words text-sm">{note.text} {note.tx && <a className="link" href={`${CHAIN.explorer}/tx/${note.tx}`} target="_blank" rel="noreferrer">View transaction</a>}</p>}
-      <p className="mt-3 text-xs leading-relaxed text-muted">Includes the {t.feePct}% fee.{t.quote === "WOKB" && side === "buy" && " If you hold too little WOKB, the rest is wrapped from your OKB first."} Swaps go through Uniswap; if the price moves past your slippage, the trade cancels.</p>
+      <div className="mt-4 flex items-baseline justify-between gap-3" aria-live="polite"><span className="eyebrow">{tr("You get")}</span><b className="truncate font-mono text-sm">{tr(value && !valid ? "Enter a number" : error || (loading ? "Pricing…" : data ? `${fmt(Number(data.amountOut))} ${get}` : `0 ${get}`))}</b></div>
+      <div className="mt-4 flex items-center justify-between gap-3"><span className="eyebrow">{tr("Max slippage")}</span><Tabs label="Max slippage" value={slippage} onChange={setSlippage} options={[["1", "1%"], ["3", "3%"], ["5", "5%"], ["10", "10%"]]} /></div>
+      {address ? <button onClick={go} disabled={busy || !valid || text !== value || !data} className="btn btn-main mt-4 w-full">{tr(busy ? "Working…" : `${side === "buy" ? "Buy" : "Sell"} $${t.symbol}`)}</button> : <button onClick={signIn} className="btn btn-main mt-4 w-full">{tr("Sign in to trade")}</button>}
+      {note && <p role="status" className="mt-3 break-words text-sm">{tr(note.text)} {note.tx && <a className="link" href={`${CHAIN.explorer}/tx/${note.tx}`} target="_blank" rel="noreferrer">{tr("View transaction")}</a>}</p>}
+      <p className="mt-3 text-xs leading-relaxed text-muted">{tr(`Includes the ${t.feePct}% fee.`)}{t.quote === "WOKB" && side === "buy" && ` ${tr("If you hold too little WOKB, the rest is wrapped from your OKB first.")}`} {tr("Swaps go through Uniswap; if the price moves past your slippage, the trade cancels.")}</p>
     </section>
   );
 }

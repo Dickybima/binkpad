@@ -10,31 +10,34 @@ import { QUOTES, quoteOf } from "@/lib/quotes";
 import { getJson, useLive } from "@/lib/useLive";
 import { Avatar, Empty, Gate, Page, PageHead, Problem, Stats } from "./ui";
 import { useWallet } from "./Wallet";
+import { useT } from "./Lang";
 
 const STABLES = QUOTES.filter((q) => q.stable);
 type Holding = { token: Token; amount: number; value: number };
 
 /** Where to send funds, and for wallets made from an email, the way to take them elsewhere. */
 function WalletCard() {
+  const tr = useT();
   const { address, exportKey } = useWallet();
   const [note, setNote] = useState("");
   const copy = () => navigator.clipboard.writeText(address).then(() => setNote("Address copied."), () => setNote("Could not copy. Select the address instead."));
   return (
     <section className="panel mb-6 p-5">
-      <p className="eyebrow">Your address on X Layer</p>
+      <p className="eyebrow">{tr("Your address on X Layer")}</p>
       <div className="mt-2 flex flex-wrap items-center justify-between gap-3">
         <code className="min-w-0 break-all text-sm">{address}</code>
         <div className="flex gap-2">
-          <button onClick={copy} className="btn btn-line text-xs!">Copy address</button>
-          {exportKey && <button onClick={() => exportKey().catch(() => setNote("The export window did not open. Sign in again and retry."))} className="btn btn-line text-xs!">Export private key</button>}
+          <button onClick={copy} className="btn btn-line text-xs!">{tr("Copy address")}</button>
+          {exportKey && <button onClick={() => exportKey().catch(() => setNote("The export window did not open. Sign in again and retry."))} className="btn btn-line text-xs!">{tr("Export private key")}</button>}
         </div>
       </div>
-      <p role="status" className="mt-3 text-xs leading-relaxed text-muted">{note || (exportKey ? "Send OKB on X Layer here to start. Privy made this wallet when you signed in by email. Export its key to use it in another wallet, and never share that key with anyone." : "Send OKB on X Layer here to pay for gas and trades.")}</p>
+      <p role="status" className="mt-3 text-xs leading-relaxed text-muted">{tr(note || (exportKey ? "Send OKB on X Layer here to start. Privy made this wallet when you signed in by email. Export its key to use it in another wallet, and never share that key with anyone." : "Send OKB on X Layer here to pay for gas and trades."))}</p>
     </section>
   );
 }
 
 export function Portfolio() {
+  const tr = useT();
   const { address } = useWallet();
   const [state, setState] = useState<{ for: string; okb: number; okbUsd: number | null; stable: number; held: Holding[]; unread: number } | { for: string; error: string } | null>(null);
 
@@ -76,9 +79,9 @@ export function Portfolio() {
                 <span className="text-right"><b className="font-display">{usd(h.value)}</b><span className="block font-mono text-xs text-muted">{amount(h.amount)}</span></span>
               </Link>
             ))}
-            {!s.held.length && <Problem>None of the 100 largest Bink tokens are in this wallet.</Problem>}
+            {!s.held.length && <Problem>{tr("None of the 100 largest Bink tokens are in this wallet.")}</Problem>}
           </div>
-          <p className="mt-4 text-xs text-muted">Bink checks OKB, WOKB, four stablecoins and the 100 largest Bink tokens. Smaller tokens you hold may not be listed.{s.unread > 0 && ` ${s.unread} could not be read just now.`}</p>
+          <p className="mt-4 text-xs text-muted">{tr("Bink checks OKB, WOKB, four stablecoins and the 100 largest Bink tokens. Smaller tokens you hold may not be listed.")}{s.unread > 0 && ` ${tr(`${s.unread} could not be read just now.`)}`}</p>
         </>
       )}
     </Page>
@@ -86,6 +89,7 @@ export function Portfolio() {
 }
 
 export function FeesView() {
+  const tr = useT();
   const { address, send } = useWallet();
   const [round, setRound] = useState(0);
   const { data, error } = useLive<Fees>(address ? `/api/v1/token-launches/${address}/fees?r=${round}` : null, null, 60_000);
@@ -109,19 +113,19 @@ export function FeesView() {
 
   return (
     <Page>
-      <PageHead eyebrow="Creator fees" title="Your earnings">Tokens that pay your wallet, and what is waiting to be claimed.</PageHead>
+      <PageHead eyebrow="Creator fees" title="Your earnings">{tr("Tokens that pay your wallet, and what is waiting to be claimed.")}</PageHead>
       {!address ? <Gate title="Sign in to see your fees" text="Use the wallet set as fee recipient on your tokens." /> : error && !data ? <Problem>{error}</Problem> : !data ? <div className="panel h-40 animate-pulse" /> : !data.tokens.length ? <Empty title="No creator fees yet" text="None of the 300 newest launches names this wallet as its fee recipient." /> : (
         <>
           <Stats cols={3} items={[["Claimable", usd(data.totalUsd)], ["Paid in", [...new Set(data.tokens.map((t) => t.quote))].join(", ")], ["Tokens", count(data.tokens.length)]]} />
-          <p role="status" className="my-4 min-h-5 text-sm text-muted">{note}</p>
+          <p role="status" className="my-4 min-h-5 text-sm text-muted">{tr(note)}</p>
           <div className="grid gap-2">{data.tokens.map((t) => (
             <div key={t.address} className="panel flex min-w-0 items-center gap-3 p-3">
               <Avatar symbol={t.symbol} image={t.image} size={40} />
               <div className="min-w-0 flex-1"><Link href={`/token/${t.address}`} className="block truncate font-semibold hover:underline">{t.name} <span className="font-mono text-xs font-normal text-muted">${t.symbol}</span></Link><p className="truncate font-mono text-xs text-muted">{amount(t.claim)} {t.quote}</p></div>
-              <button onClick={() => claim(t)} disabled={Boolean(busy) || !t.claim} className="btn btn-main text-xs!">{busy === t.address ? "Claiming…" : "Claim"}</button>
+              <button onClick={() => claim(t)} disabled={Boolean(busy) || !t.claim} className="btn btn-main text-xs!">{tr(busy === t.address ? "Claiming…" : "Claim")}</button>
             </div>
           ))}</div>
-          <p className="mt-4 text-xs text-muted">Amounts are your 80% share. The same transaction sends Bink's 20% to its treasury. Fees are paid in the currency each token is paired with, never in the token itself.</p>
+          <p className="mt-4 text-xs text-muted">{tr("Amounts are your 80% share. The same transaction sends Bink's 20% to its treasury. Fees are paid in the currency each token is paired with, never in the token itself.")}</p>
         </>
       )}
     </Page>
