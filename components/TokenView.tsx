@@ -22,7 +22,7 @@ function CopyButton({ value, children, className }: { value: () => string; child
 export function TokenView({ initial, side, amount: size }: { initial: TokenPage; side: "buy" | "sell"; amount: string }) {
   const { data } = useLive<TokenPage>(`/api/v1/tokens/${initial.token.address}`, initial, 15_000);
   const { token: t, trades } = data ?? initial;
-  const share = () => window.open(`https://x.com/intent/post?${new URLSearchParams({ text: `${t.name} $${t.symbol} on Bink`, url: location.href })}`, "_blank", "noopener");
+  const share = () => window.open(`https://x.com/intent/post?${new URLSearchParams({ text: `${t.name} $${t.symbol} on @binkpad_fun`, url: location.href })}`, "_blank", "noopener");
   return (
     <Page>
       <header className="flex flex-wrap items-start gap-4 border-b border-line pb-6">
