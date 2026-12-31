@@ -7,7 +7,7 @@ import { decodeBalances, encodeBalances } from "../lib/multicall.ts";
 import { decodeImage, decodeMetadata, encodeMetadata } from "../lib/metadata.ts";
 import { memo } from "../lib/memo.ts";
 import { readQuote } from "../lib/uniswap.ts";
-import { officialStatus, OFFICIAL_WALLET } from "../lib/official.ts";
+import { officialStatus, OFFICIAL_TOKEN } from "../lib/official.ts";
 import { readSwap, SWAP_TOPIC } from "../lib/swaps.ts";
 import { parseIntent } from "../lib/intent.ts";
 import { pickLang, translate } from "../lib/i18n.ts";
@@ -110,12 +110,12 @@ test("tiny amounts never turn into scientific notation", () => {
   assert.equal(plain(0.0000001, 18), "0.0000001");
 });
 
-test("only the Bink wallet can launch the official token", () => {
-  const other = "0x70997970C51812dc3A010C7d01b50e0d17dc79C8";
-  const status = (name: string, symbol: string, creator: string) => officialStatus({ name, symbol, creator });
-  assert.equal(status("Binkpad", "BINK", OFFICIAL_WALLET.toLowerCase()), "official");
+test("only one token is the official $BINK", () => {
+  const other = "0xEa9B26f0d3FC27b52D7EB5dFc334cD104202149F";
+  const status = (name: string, symbol: string, address: string) => officialStatus({ name, symbol, address });
+  assert.equal(status("BinkPad", "BINK", OFFICIAL_TOKEN), "official");
+  assert.equal(status("BinkPad", "BINK", OFFICIAL_TOKEN.toLowerCase()), "official");
   for (const [name, symbol] of [["Binkpad", "BINK"], ["Moon", "bink"], ["B.I.N.K", "X"], ["Official Bink", "OB"], ["\uFF22\uFF29\uFF2E\uFF2B", "Y"]]) assert.equal(status(name, symbol, other), "copy", name);
-  assert.equal(status("Test", "TEST", OFFICIAL_WALLET), null);
   for (const name of ["Blink", "Binky", "Moon Cat"]) assert.equal(status(name, "ABC", other), null, name);
 });
 

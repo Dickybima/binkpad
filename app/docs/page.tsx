@@ -3,7 +3,7 @@ import { SECTIONS_ZH } from "./zh";
 import { Table, type Section } from "./parts";
 import Link from "next/link";
 import { Note, Page, PageHead } from "@/components/ui";
-import { OFFICIAL_WALLET } from "@/lib/official";
+import { OFFICIAL_TOKEN, OFFICIAL_WALLET } from "@/lib/official";
 import { X_URL, CHAIN } from "@/lib/config";
 export const generateMetadata = titled("Docs");
 
@@ -30,7 +30,7 @@ const SECTIONS_EN: Section[] = [
     <p>Launching costs nothing but network gas, paid in {CHAIN.gas}. Bink earns only from trading. Every trade pays a fee between 1% and 10%, fixed at launch. The creator gets 80% and Bink 20%. Buys and sells both pay it in the currency the token is paired with, so nobody is ever paid in the token. Fees build up in the launchpad until someone claims, and one claim on this site pays both sides. Quotes already include it.</p>
     <p>The launchpad is the Uniswap v4 hook of every pool. It charges the fee on each swap and does nothing else: it cannot block a trade or change the rate.</p></> },
   { group: "Reference", id: "security", title: "Security", body: <ul>
-    <li>The official $BINK is only ever launched by <code className="break-all">{OFFICIAL_WALLET}</code>, and Bink marks it as official. A token with the same name from any other wallet is not ours. News comes from <a href={X_URL} className="link" target="_blank" rel="noreferrer">@binkpad_fun</a> only.</li>
+    <li>The only official $BINK is <Link href={`/token/${OFFICIAL_TOKEN}`} className="link break-all font-mono">{OFFICIAL_TOKEN}</Link>, launched by <code className="break-all">{OFFICIAL_WALLET}</code>. Any other token with that name is not ours. News comes from <a href={X_URL} className="link" target="_blank" rel="noreferrer">@binkpad_fun</a> only.</li>
     <li>Launch liquidity belongs to the launchpad contract, which has no function to withdraw it.</li>
     <li>Launched tokens have no owner, no minting, no pause and no transfer tax.</li>
     <li>Bink never holds your keys. Approvals for a sale cover only the amount you sell.</li>

@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { Note } from "@/components/ui";
 import { CHAIN, X_URL } from "@/lib/config";
-import { OFFICIAL_WALLET } from "@/lib/official";
+import { OFFICIAL_TOKEN, OFFICIAL_WALLET } from "@/lib/official";
 import { Table, type Section } from "./parts";
 
 /** Chinese version of the sections in page.tsx. Keep the two in step. */
@@ -28,7 +28,7 @@ export const SECTIONS_ZH: Section[] = [
     <p>发行只需支付网络 Gas 费，以 {CHAIN.gas} 支付。Bink 只从交易中获得收入。每笔交易收取 1% 到 10% 的手续费，在发行时固定。创建者获得 80%，Bink 获得 20%。买入和卖出都以该代币的配对币种支付手续费，因此任何一方都不会收到代币本身。手续费会累积在发射台中，直到有人领取；在本站领取一次，即可同时支付双方。报价已包含手续费。</p>
     <p>发射台是每个池子的 Uniswap v4 hook。它只在每次兑换时收取手续费，不做其他任何事：既不能阻止交易，也不能更改费率。</p></> },
   { group: "参考", id: "security", title: "安全", body: <ul>
-    <li>官方 $BINK 只会由 <code className="break-all">{OFFICIAL_WALLET}</code> 发行，并会在 Bink 上标记为官方。任何其他钱包发行的同名代币都与我们无关。官方消息只来自 <a href={X_URL} className="link" target="_blank" rel="noreferrer">@binkpad_fun</a>。</li>
+    <li>唯一的官方 $BINK 是 <Link href={`/token/${OFFICIAL_TOKEN}`} className="link break-all font-mono">{OFFICIAL_TOKEN}</Link>，由 <code className="break-all">{OFFICIAL_WALLET}</code> 发行。任何其他同名代币都与我们无关。官方消息只来自 <a href={X_URL} className="link" target="_blank" rel="noreferrer">@binkpad_fun</a>。</li>
     <li>发行时的流动性归发射台合约所有，该合约没有提取流动性的功能。</li>
     <li>已发行的代币没有所有者，不能增发，不能暂停，也没有转账税。</li>
     <li>Bink 绝不保管你的密钥。卖出时的授权仅限于你要卖出的数量。</li>
