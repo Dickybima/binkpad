@@ -18,7 +18,7 @@ All settings are in `.env.example`.
 
 ## Contracts
 
-`contracts/BinkLaunchpad.sol` creates a fixed supply token (`BinkToken.sol`), puts all of it in a new v4 pool with no hooks, and keeps the position. There is no function to remove liquidity. Trading fees (1, 2, 3, 5 or 10%) are split 80% to the fee recipient and 20% to the treasury. Name, logo and links are stored on chain.
+`contracts/BinkLaunchpad.sol` creates a fixed supply token (`BinkToken.sol`), puts all of it in a new v4 pool, and keeps the position. There is no function to remove liquidity. The launchpad is also the hook of every pool, so it charges the trading fee (1, 2, 3, 5 or 10%) in OKB on buys and sells alike. Fees are split 80% to the fee recipient and 20% to the treasury. Name, logo and links are stored on chain.
 
 ```bash
 npm run contracts:build   # writes contracts/BinkLaunchpad.json

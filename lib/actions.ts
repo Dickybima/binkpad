@@ -4,19 +4,18 @@ import { launchpadAbi } from "./launchpad";
 import { ChainError, quoteSwap, readContract } from "./rpc";
 import { erc20Abi, PERMIT2, permit2Abi, swapCall, UNIVERSAL_ROUTER, type Side } from "./uniswap";
 
-/** No `to` means a contract deployment. */
-export type Tx = { to?: Address; data: Hex; value?: bigint };
-export type Receipt = { hash: Hex; logs: { address: string; topics: Hex[]; data: Hex }[]; contractAddress: string | null };
+export type Tx = { to: Address; data: Hex; value?: bigint };
+export type Receipt = { hash: Hex; logs: { address: string; topics: Hex[]; data: Hex }[] };
 export type Send = (tx: Tx) => Promise<Receipt>;
 type Say = (text: string) => void;
 
 const minutes = (n: number) => Math.floor(Date.now() / 1000) + n * 60;
 
 /** Quotes, approves when selling, then swaps. Each step waits for the one before it. */
-export async function swap(p: { token: Address; symbol: string; feePct: number; side: Side; amount: string; slippagePct: number; wallet: string; send: Send; say: Say }): Promise<{ receipt: Receipt; expected: bigint }> {
+export async function swap(p: { token: Address; symbol: string; side: Side; amount: string; slippagePct: number; wallet: string; send: Send; say: Say }): Promise<{ receipt: Receipt; expected: bigint }> {
   const { token, side, send, say } = p;
   const owner = p.wallet as Address;
-  const fee = Math.round(p.feePct * 10_000);
+  if (!LAUNCHPAD) throw new ChainError("The launchpad is not live yet.");
   const amount = parseEther(p.amount);
 
   if (side === "sell") {
@@ -35,10 +34,10 @@ export async function swap(p: { token: Address; symbol: string; feePct: number; 
   }
 
   say("Getting the latest price…");
-  const expected = await quoteSwap(token, fee, side, amount);
+  const expected = await quoteSwap(token, side, amount);
   const minOut = (expected * BigInt(Math.round((100 - p.slippagePct) * 100))) / 10_000n;
   say(`Confirm the ${side} in your wallet`);
-  const receipt = await send({ to: UNIVERSAL_ROUTER, data: swapCall(token, fee, side, amount, minOut, BigInt(minutes(10))), value: side === "buy" ? amount : undefined });
+  const receipt = await send({ to: UNIVERSAL_ROUTER, data: swapCall(LAUNCHPAD, token, side, amount, minOut, BigInt(minutes(10))), value: side === "buy" ? amount : undefined });
   return { receipt, expected };
 }
 

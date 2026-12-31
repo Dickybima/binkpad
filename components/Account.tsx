@@ -93,11 +93,11 @@ export function FeesView() {
           <div className="grid gap-2">{data.tokens.map((t) => (
             <div key={t.address} className="panel flex min-w-0 items-center gap-3 p-3">
               <Avatar symbol={t.symbol} image={t.image} size={40} />
-              <div className="min-w-0 flex-1"><Link href={`/token/${t.address}`} className="block truncate font-semibold hover:underline">{t.name} <span className="font-mono text-xs font-normal text-muted">${t.symbol}</span></Link><p className="truncate font-mono text-xs text-muted">{amount(t.claimOkb)} OKB + {amount(t.claimTokens)} ${t.symbol}</p></div>
-              <button onClick={() => claim(t)} disabled={Boolean(busy) || (!t.claimOkb && !t.claimTokens)} className="btn btn-main text-xs!">{busy === t.address ? "Claiming…" : "Claim"}</button>
+              <div className="min-w-0 flex-1"><Link href={`/token/${t.address}`} className="block truncate font-semibold hover:underline">{t.name} <span className="font-mono text-xs font-normal text-muted">${t.symbol}</span></Link><p className="truncate font-mono text-xs text-muted">{amount(t.claimOkb)} OKB</p></div>
+              <button onClick={() => claim(t)} disabled={Boolean(busy) || !t.claimOkb} className="btn btn-main text-xs!">{busy === t.address ? "Claiming…" : "Claim"}</button>
             </div>
           ))}</div>
-          <p className="mt-4 text-xs text-muted">Amounts are your 80% share. Buys pay fees in OKB, sells pay them in the token.</p>
+          <p className="mt-4 text-xs text-muted">Amounts are your 80% share. Buys and sells both pay fees in OKB, never in the token.</p>
         </>
       )}
     </Page>

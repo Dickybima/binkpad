@@ -3,10 +3,11 @@ import assert from "node:assert/strict";
 import { spawn, type ChildProcess } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { after, before, test } from "node:test";
-import { createPublicClient, createWalletClient, encodeAbiParameters, http, keccak256, parseAbi, parseEther, toHex, zeroAddress, type Address, type Hex } from "viem";
+import { createPublicClient, createWalletClient, encodeAbiParameters, encodeFunctionData, http, keccak256, parseAbi, parseEther, toHex, zeroAddress, type Address, type Hex } from "viem";
 import { mnemonicToAccount } from "viem/accounts";
+import { CREATE2_FACTORY, planDeployment } from "../../lib/deploy.ts";
 import { launchpadAbi } from "../../lib/launchpad.ts";
-import { erc20Abi, PERMIT2, permit2Abi, POOL_MANAGER, poolId, priceFromSqrt, quoteCall, readQuote, swapCall, UNIVERSAL_ROUTER } from "../../lib/uniswap.ts";
+import { erc20Abi, PERMIT2, permit2Abi, POOL_MANAGER, poolId, priceFromSqrt, quoteCall, readQuote, routerAbi, swapCall, UNIVERSAL_ROUTER } from "../../lib/uniswap.ts";
 
 const PORT = Number(process.env.PORT ?? 8599);
 const url = `http://127.0.0.1:${PORT}`;
@@ -36,19 +37,19 @@ async function launch(over: Partial<{ name: string; symbol: string; metadata: He
   assert.equal(receipt.status, "success");
   return { token: result, receipt };
 }
-async function quote(token: Address, fee: number, side: "buy" | "sell", amount: bigint) {
-  const body = { jsonrpc: "2.0", id: 1, method: "eth_call", params: [{ from: trader.address, to: UNIVERSAL_ROUTER, data: quoteCall(token, fee, side, amount) }, "latest"] };
+async function quote(token: Address, side: "buy" | "sell", amount: bigint) {
+  const body = { jsonrpc: "2.0", id: 1, method: "eth_call", params: [{ from: trader.address, to: UNIVERSAL_ROUTER, data: quoteCall(pad, token, side, amount) }, "latest"] };
   const { error } = await (await fetch(url, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) })).json();
   const out = readQuote(error?.data);
   assert.ok(out, "router quote");
   return out;
 }
 const deadline = () => BigInt(Math.floor(Date.now() / 1000) + 3600);
-const buy = async (token: Address, fee: number, value: bigint, min = 0n) => send({ from: trader, to: UNIVERSAL_ROUTER, value, data: swapCall(token, fee, "buy", value, min, deadline()) });
-async function sell(token: Address, fee: number, amount: bigint, min = 0n) {
+const buy = async (token: Address, value: bigint, min = 0n) => send({ from: trader, to: UNIVERSAL_ROUTER, value, data: swapCall(pad, token, "buy", value, min, deadline()) });
+async function sell(token: Address, amount: bigint, min = 0n) {
   await pub.waitForTransactionReceipt({ hash: await wallet.writeContract({ account: trader, address: token, abi: erc20Abi, functionName: "approve", args: [PERMIT2, amount] }) });
   await pub.waitForTransactionReceipt({ hash: await wallet.writeContract({ account: trader, address: PERMIT2, abi: permit2Abi, functionName: "approve", args: [token, UNIVERSAL_ROUTER, amount, Number(deadline())] }) });
-  return send({ from: trader, to: UNIVERSAL_ROUTER, data: swapCall(token, fee, "sell", amount, min, deadline()) });
+  return send({ from: trader, to: UNIVERSAL_ROUTER, data: swapCall(pad, token, "sell", amount, min, deadline()) });
 }
 
 before(async () => {
@@ -62,8 +63,9 @@ before(async () => {
   // The standard test keys are public, so on a live chain someone may have put code or odd state on them.
   for (const a of [deployer, creator, trader, treasury]) await pub.request({ method: "anvil_setCode", params: [a.address, "0x"] } as never);
   const { bytecode } = JSON.parse(readFileSync("contracts/BinkLaunchpad.json", "utf8"));
-  const receipt = await send({ from: deployer, data: (bytecode + encodeAbiParameters([{ type: "address" }, { type: "address" }], [POOL_MANAGER, treasury.address]).slice(2)) as Hex });
-  pad = receipt.contractAddress!;
+  const plan = planDeployment(bytecode, treasury.address, 1n);
+  const receipt = await send({ from: deployer, to: CREATE2_FACTORY, data: plan.data });
+  pad = plan.address;
   console.log("deploy gas", receipt.gasUsed);
 });
 after(() => { anvil?.kill(); });
@@ -76,7 +78,7 @@ test("a launch puts the whole supply in a v4 pool at the opening price", async (
   const v = (await read("get", [token])) as { sqrtPriceX96: bigint; name: string };
   const fdv = priceFromSqrt(v.sqrtPriceX96) * 1e9;
   assert.ok(fdv > 29.9 && fdv < 30.3, `opening value ${fdv}`);
-  assert.equal(await read("poolIdOf", [token]), poolId(token, 10_000));
+  assert.equal(await read("poolIdOf", [token]), poolId(pad, token));
 });
 
 test("the first buy lands in the launch transaction", async () => {
@@ -90,60 +92,117 @@ test("the first buy lands in the launch transaction", async () => {
 test("anyone can buy and sell through Uniswap's router at the quoted amount, for every fee", async () => {
   for (const fee of [10_000, 20_000, 30_000, 50_000, 100_000]) {
     const { token } = await launch({ fee });
-    const out = await quote(token, fee, "buy", parseEther("2"));
-    await buy(token, fee, parseEther("2"), out);
+    const out = await quote(token, "buy", parseEther("2"));
+    await buy(token, parseEther("2"), out);
     const mine = await held(token, trader.address);
     assert.equal(mine, out);
-    const back = await quote(token, fee, "sell", mine);
-    await sell(token, fee, mine, back);
+    const back = await quote(token, "sell", mine);
+    await sell(token, mine, back);
     assert.equal(await held(token, trader.address), 0n);
     const kept = Number(back) / 2e18;
-    // Constant product from the opening reserves, with the fee taken from each input.
-    const f = 1 - fee / 1e6, v0 = 1.0001 ** -173_200 * 1e9, x1 = v0 + 2 * f, k = v0 * 1e9;
-    const want = (x1 - k / (k / x1 + f * (1e9 - k / x1))) / 2;
+    // Without a price impact the only loss is one fee on the way in and one on the way out.
+    const want = (1 - fee / 1e6) ** 2;
     assert.ok(Math.abs(kept - want) < 1e-6, `round trip at ${fee}: ${kept} vs ${want}`);
   }
 });
 
 test("a trade below the minimum output reverts", async () => {
   const { token } = await launch();
-  const out = await quote(token, 10_000, "buy", parseEther("1"));
-  await assert.rejects(pub.call({ account: trader, to: UNIVERSAL_ROUTER, value: parseEther("1"), data: swapCall(token, 10_000, "buy", parseEther("1"), out + 1n, deadline()) }));
+  const out = await quote(token, "buy", parseEther("1"));
+  await assert.rejects(pub.call({ account: trader, to: UNIVERSAL_ROUTER, value: parseEther("1"), data: swapCall(pad, token, "buy", parseEther("1"), out + 1n, deadline()) }));
 });
 
-test("fees split 80/20 and match the claimable view", async () => {
+/** Every fee owed must be backed by claims the launchpad holds in the pool manager. */
+async function solvent() {
+  const tokens = ((await read("latest", [0n, 1000n])) as { token: Address }[]).map((t) => t.token);
+  const claims = await pub.readContract({ address: POOL_MANAGER, abi: parseAbi(["function balanceOf(address,uint256) view returns (uint256)"]), functionName: "balanceOf", args: [pad, 0n] });
+  let owed = (await read("treasuryBalance")) as bigint;
+  for (const t of tokens) owed += (await read("claimable", [t])) as bigint;
+  assert.equal(claims, owed);
+}
+const near = (a: bigint, b: bigint, by = 10n) => assert.ok(a - b <= by && b - a <= by, `${a} vs ${b}`);
+
+test("buy and sell fees are paid only in the native coin, split 80/20", async () => {
   const recipient = "0x00000000000000000000000000000000000Fee01" as Address;
+  const treasuryStart = (await read("treasuryBalance")) as bigint;
   const { token } = await launch({ fee: 50_000, to: recipient });
-  await buy(token, 50_000, parseEther("10"));
-  await sell(token, 50_000, (await held(token, trader.address)) / 2n);
-  const [native, tokens] = (await read("claimable", [token])) as [bigint, bigint];
-  assert.ok(native > parseEther("0.3999") && native <= parseEther("0.4"), String(native));
-  assert.ok(tokens > 0n);
+  await buy(token, parseEther("10"));
+  assert.equal(await read("claimable", [token]), parseEther("0.4"));
+
+  const half = (await held(token, trader.address)) / 2n;
+  const out = await quote(token, "sell", half);
+  await sell(token, half, out);
+  // The seller got 95% of what the pool paid, so the fee is out / 19.
+  const native = (await read("claimable", [token])) as bigint;
+  near(native, parseEther("0.4") + ((out * 4n) / 19n) / 5n);
+  await solvent();
 
   const before = await pub.getBalance({ address: recipient });
-  const treasuryBefore = (await read("treasuryBalance", [zeroAddress])) as bigint;
   // A stranger pays the gas, the recipient gets the money.
   await pub.waitForTransactionReceipt({ hash: await wallet.writeContract({ account: trader, address: pad, abi: launchpadAbi, functionName: "collect", args: [token] }) });
-  const near = (a: bigint, b: bigint) => assert.ok(a - b <= 10n && b - a <= 10n, `${a} vs ${b}`);
-  near((await pub.getBalance({ address: recipient })) - before, native);
-  near(await held(token, recipient), tokens);
-  const cut = ((await read("treasuryBalance", [zeroAddress])) as bigint) - treasuryBefore;
-  near(cut * 4n, native);
-  assert.deepEqual(await read("claimable", [token]), [0n, 0n]);
+  assert.equal((await pub.getBalance({ address: recipient })) - before, native);
+  assert.equal(await held(token, recipient), 0n);
+  assert.equal(await read("claimable", [token]), 0n);
 
-  const due = (await read("treasuryBalance", [zeroAddress])) as bigint;
+  const due = (await read("treasuryBalance")) as bigint;
+  near((due - treasuryStart) * 4n, native);
   const t0 = await pub.getBalance({ address: treasury.address });
-  await pub.waitForTransactionReceipt({ hash: await wallet.writeContract({ account: trader, address: pad, abi: launchpadAbi, functionName: "withdrawTreasury", args: [zeroAddress] }) });
+  await pub.waitForTransactionReceipt({ hash: await wallet.writeContract({ account: trader, address: pad, abi: launchpadAbi, functionName: "withdrawTreasury" }) });
   assert.equal((await pub.getBalance({ address: treasury.address })) - t0, due);
+  await solvent();
   // The market still works after fees leave.
-  await buy(token, 50_000, parseEther("1"));
+  await buy(token, parseEther("1"));
+});
+
+test("the creator's first buy pays the same fee as everyone else", async () => {
+  const { token } = await launch({ fee: 100_000, value: parseEther("3") });
+  assert.equal(await read("claimable", [token]), parseEther("0.24"));
+});
+
+test("exact output trades pay the fee too", async () => {
+  const { token } = await launch({ fee: 100_000 });
+  const out = (side: "buy" | "sell", amountOut: bigint, maxIn: bigint) => {
+    const key = [zeroAddress, token, 0, 200, pad] as const;
+    const [payIn, payOut] = side === "buy" ? [zeroAddress, token] : [token, zeroAddress];
+    const pair = [{ type: "address" }, { type: "uint256" }] as const;
+    const swap = encodeAbiParameters([{ type: "tuple", components: [{ type: "tuple", name: "key", components: [{ type: "address", name: "a" }, { type: "address", name: "b" }, { type: "uint24", name: "c" }, { type: "int24", name: "d" }, { type: "address", name: "e" }] }, { type: "bool", name: "z" }, { type: "uint128", name: "o" }, { type: "uint128", name: "m" }, { type: "uint256", name: "p" }, { type: "bytes", name: "h" }] }],
+      [{ key: { a: key[0], b: key[1], c: key[2], d: key[3], e: key[4] }, z: side === "buy", o: amountOut, m: maxIn, p: 0n, h: "0x" }]);
+    const input = encodeAbiParameters([{ type: "bytes" }, { type: "bytes[]" }], ["0x080c0f", [swap, encodeAbiParameters(pair, [payIn, maxIn]), encodeAbiParameters(pair, [payOut, amountOut])]]);
+    return encodeFunctionData({ abi: routerAbi, functionName: "execute", args: ["0x10", [input], deadline()] });
+  };
+  const want = parseEther("50000000");
+  await send({ from: trader, to: UNIVERSAL_ROUTER, value: parseEther("5"), data: out("buy", want, parseEther("5")) });
+  assert.equal(await held(token, trader.address), want);
+  const afterBuy = (await read("claimable", [token])) as bigint;
+  // Pool price of 5% of supply is v0 / 19, and the fee is one ninth on top of it.
+  const poolCost = (1.0001 ** -173_200 * 1e9) / 19;
+  assert.ok(Math.abs(Number(afterBuy) / 1e18 / ((poolCost / 9) * 0.8) - 1) < 1e-3, String(afterBuy));
+
+  const nonce = Number(deadline());
+  await pub.waitForTransactionReceipt({ hash: await wallet.writeContract({ account: trader, address: token, abi: erc20Abi, functionName: "approve", args: [PERMIT2, want] }) });
+  await pub.waitForTransactionReceipt({ hash: await wallet.writeContract({ account: trader, address: PERMIT2, abi: permit2Abi, functionName: "approve", args: [token, UNIVERSAL_ROUTER, want, nonce] }) });
+  await send({ from: trader, to: UNIVERSAL_ROUTER, data: out("sell", parseEther("0.9"), want) });
+  // 0.9 out means 1.0 left the pool: 0.1 fee, 0.08 for the creator.
+  near(((await read("claimable", [token])) as bigint) - afterBuy, parseEther("0.08"));
+  await solvent();
+  // More native coin than the pool holds cannot be sold for.
+  await assert.rejects(pub.call({ account: trader, to: UNIVERSAL_ROUTER, data: out("sell", parseEther("4"), want / 2n) }));
+});
+
+test("nobody else can open a pool with the launchpad's hook or call it directly", async () => {
+  const { token } = await launch();
+  const key = "(address,address,uint24,int24,address)";
+  const init = parseAbi([`function initialize(${key} key, uint160 sqrtPriceX96) returns (int24)`]);
+  await assert.rejects(pub.simulateContract({ account: trader, address: POOL_MANAGER, abi: init, functionName: "initialize", args: [[zeroAddress, token, 3000, 60, pad], 2n ** 96n] }), /revert/);
+  const swap = parseAbi([`function beforeSwap(address, ${key} key, (bool,int256,uint160) params, bytes) returns (bytes4,int256,uint24)`, "error NotPoolManager()"]);
+  await assert.rejects(pub.simulateContract({ account: trader, address: pad, abi: swap, functionName: "beforeSwap", args: [trader.address, [zeroAddress, token, 0, 200, pad], [true, -1n, 1n], "0x"] }), /NotPoolManager/);
 });
 
 test("liquidity never leaves the pool", async () => {
   const { token } = await launch({ fee: 10_000 });
-  await buy(token, 10_000, parseEther("5"));
+  await buy(token, parseEther("5"));
   const liquidity = async () => {
-    const id = keccak256(encodeAbiParameters([{ type: "bytes32" }, { type: "uint256" }], [poolId(token, 10_000), 6n]));
+    const id = keccak256(encodeAbiParameters([{ type: "bytes32" }, { type: "uint256" }], [poolId(pad, token), 6n]));
     return pub.readContract({ address: POOL_MANAGER, abi: parseAbi(["function extsload(bytes32) view returns (bytes32)"]), functionName: "extsload", args: [toHex(BigInt(id) + 3n, { size: 32 })] });
   };
   const start = await liquidity();
@@ -152,7 +211,7 @@ test("liquidity never leaves the pool", async () => {
   assert.equal(await liquidity(), start);
   const { abi } = JSON.parse(readFileSync("contracts/BinkLaunchpad.json", "utf8"));
   const writes = abi.filter((x: { type: string; stateMutability: string }) => x.type === "function" && !["view", "pure"].includes(x.stateMutability)).map((x: { name: string }) => x.name).sort();
-  assert.deepEqual(writes, ["collect", "launch", "setFeeRecipient", "setTreasury", "unlockCallback", "withdrawTreasury"]);
+  assert.deepEqual(writes, ["afterSwap", "beforeSwap", "collect", "launch", "setFeeRecipient", "setTreasury", "unlockCallback", "withdrawTreasury"]);
 });
 
 test("outsiders cannot call protected functions", async () => {

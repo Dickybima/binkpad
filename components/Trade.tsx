@@ -42,7 +42,7 @@ function Row({ t, size }: { t: Token; size: string }) {
         setStep("buy");
         return;
       }
-      await swap({ token: t.address, symbol: t.symbol, feePct: t.feePct, side: "buy", amount: size, slippagePct: 3, wallet: address, send, say: setState });
+      await swap({ token: t.address, symbol: t.symbol, side: "buy", amount: size, slippagePct: 3, wallet: address, send, say: setState });
       setState(`Bought $${t.symbol} with ${size} OKB`);
     } catch (e) {
       setState((e as Error).message);

@@ -1,6 +1,8 @@
 "use client";
 import { Check, Copy, ExternalLink, Share2 } from "lucide-react";
 import { useState } from "react";
+import type { Address } from "viem";
+import { LAUNCHPAD } from "@/lib/config";
 import { ago, amount, price, short, usd } from "@/lib/format";
 import type { TokenDetail, TokenPage, Trade } from "@/lib/types";
 import { poolId } from "@/lib/uniswap";
@@ -33,7 +35,7 @@ export function TokenView({ initial, side, amount: size }: { initial: TokenPage;
             <span className="chip">X Layer</span>
             <span className="chip" suppressHydrationWarning>Launched {ago(t.createdAt)}</span>
             <span className="chip font-mono">by {short(t.creator)}</span>
-            <a href={`https://www.geckoterminal.com/x-layer/pools/${poolId(t.address, Math.round(t.feePct * 10_000))}`} target="_blank" rel="noreferrer" className="chip"><ExternalLink size={12} />GeckoTerminal</a>
+            <a href={`https://www.geckoterminal.com/x-layer/pools/${poolId(LAUNCHPAD as Address, t.address)}`} target="_blank" rel="noreferrer" className="chip"><ExternalLink size={12} />GeckoTerminal</a>
             {Object.entries(t.socials).map(([k, url]) => <a key={k} href={url} target="_blank" rel="noreferrer nofollow ugc" className="chip"><ExternalLink size={12} />{SOCIAL[k as keyof typeof SOCIAL]}</a>)}
           </div>
         </div>

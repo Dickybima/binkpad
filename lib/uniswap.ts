@@ -4,6 +4,7 @@ import { encodeAbiParameters, encodeFunctionData, keccak256, parseAbi, parseAbiP
 export const UNIVERSAL_ROUTER: Address = "0x1cd182C94FcF42277B80DbB9060F88024809E61E".toLowerCase() as Address;
 export const PERMIT2: Address = "0x000000000022D473030F116dDEE9F6B43aC78BA3";
 export const POOL_MANAGER: Address = "0x360e68faccca8ca495c1b759fd9eee466db9fb32";
+/** Pools carry no Uniswap fee: the launchpad is their hook and charges the trading fee in OKB. */
 export const TICK_SPACING = 200;
 
 export const routerAbi = parseAbi(["function execute(bytes commands, bytes[] inputs, uint256 deadline) payable"]);
@@ -19,8 +20,8 @@ export const permit2Abi = parseAbi([
 
 export type Side = "buy" | "sell";
 
-export function poolId(token: Address, fee: number): Hex {
-  return keccak256(encodeAbiParameters(parseAbiParameters("address,address,uint24,int24,address"), [zeroAddress, token, fee, TICK_SPACING, zeroAddress]));
+export function poolId(launchpad: Address, token: Address): Hex {
+  return keccak256(encodeAbiParameters(parseAbiParameters("address,address,uint24,int24,address"), [zeroAddress, token, 0, TICK_SPACING, launchpad]));
 }
 
 const swapParams = [
@@ -40,14 +41,14 @@ const swapParams = [
 ] as const;
 
 /** Router call for one exact input swap: swap, pay the input, collect at least `minOut`. */
-export function swapCall(token: Address, fee: number, side: Side, amountIn: bigint, minOut: bigint, deadline: bigint): Hex {
+export function swapCall(launchpad: Address, token: Address, side: Side, amountIn: bigint, minOut: bigint, deadline: bigint): Hex {
   const buy = side === "buy";
   const [payIn, payOut] = buy ? [zeroAddress, token] : [token, zeroAddress];
   const pair = parseAbiParameters("address,uint256");
   const input = encodeAbiParameters(parseAbiParameters("bytes,bytes[]"), [
     "0x060c0f", // SWAP_EXACT_IN_SINGLE, SETTLE_ALL, TAKE_ALL
     [
-      encodeAbiParameters(swapParams, [{ key: { currency0: zeroAddress, currency1: token, fee, tickSpacing: TICK_SPACING, hooks: zeroAddress }, zeroForOne: buy, amountIn, amountOutMinimum: minOut, minHopPriceX36: 0n, hookData: "0x" }]),
+      encodeAbiParameters(swapParams, [{ key: { currency0: zeroAddress, currency1: token, fee: 0, tickSpacing: TICK_SPACING, hooks: launchpad }, zeroForOne: buy, amountIn, amountOutMinimum: minOut, minHopPriceX36: 0n, hookData: "0x" }]),
       encodeAbiParameters(pair, [payIn, amountIn]),
       encodeAbiParameters(pair, [payOut, minOut]),
     ],
@@ -59,7 +60,7 @@ export function swapCall(token: Address, fee: number, side: Side, amountIn: bigi
 const IMPOSSIBLE = 2n ** 127n;
 const TOO_LITTLE_RECEIVED = "0x8b063d73";
 
-export const quoteCall = (token: Address, fee: number, side: Side, amountIn: bigint) => swapCall(token, fee, side, amountIn, IMPOSSIBLE, 2n ** 40n);
+export const quoteCall = (launchpad: Address, token: Address, side: Side, amountIn: bigint) => swapCall(launchpad, token, side, amountIn, IMPOSSIBLE, 2n ** 40n);
 
 /** Reads the exact output from V4TooLittleReceived(minimum, received), or null for any other revert. */
 export function readQuote(revert: string | undefined): bigint | null {

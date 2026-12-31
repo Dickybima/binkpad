@@ -42,7 +42,7 @@ export function TradePanel({ t, startSide, startAmount }: { t: TokenDetail; star
     setBusy(true);
     setNote({ text: "Checking…" });
     try {
-      const { receipt, expected } = await swap({ token: t.address, symbol: t.symbol, feePct: t.feePct, side, amount: text, slippagePct: Number(slippage), wallet: address, send, say: (s) => setNote({ text: s }) });
+      const { receipt, expected } = await swap({ token: t.address, symbol: t.symbol, side, amount: text, slippagePct: Number(slippage), wallet: address, send, say: (s) => setNote({ text: s }) });
       setNote({ text: `Done. You ${side === "buy" ? "bought" : "sold for"} about ${fmt(Number(formatEther(expected)))} ${get}.`, tx: receipt.hash });
       setText("");
       setValue("");

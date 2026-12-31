@@ -1,5 +1,5 @@
 import { decodeFunctionResult, encodeFunctionData, type Abi, type Address, type ContractFunctionName, type ContractFunctionArgs, type ContractFunctionReturnType, type Hex } from "viem";
-import { CHAIN } from "./config";
+import { CHAIN, LAUNCHPAD } from "./config";
 import { quoteCall, readQuote, UNIVERSAL_ROUTER, type Side } from "./uniswap";
 
 /** Next.js caching hints; the browser ignores them. */
@@ -37,7 +37,7 @@ export async function rpc(method: string, params: unknown[], cache?: Cache): Pro
   throw new ChainError("X Layer did not answer. Try again in a moment.");
 }
 
-export async function ethCall(tx: { to?: Address; data: Hex; from?: string; value?: bigint }, cache?: Cache): Promise<CallResult> {
+export async function ethCall(tx: { to: Address; data: Hex; from?: string; value?: bigint }, cache?: Cache): Promise<CallResult> {
   const { result, error } = await rpc("eth_call", [{ ...tx, value: tx.value ? `0x${tx.value.toString(16)}` : undefined }, "latest"], cache);
   return error ? { ok: false, revert: error.data, message: error.message } : { ok: true, data: result as Hex };
 }
@@ -52,8 +52,9 @@ export async function readContract<const A extends Abi, F extends ContractFuncti
 }
 
 /** Exact output of a swap right now, asked from Uniswap's router itself. */
-export async function quoteSwap(token: Address, fee: number, side: Side, amountIn: bigint): Promise<bigint> {
-  const res = await ethCall({ to: UNIVERSAL_ROUTER, data: quoteCall(token, fee, side, amountIn), from: "0x000000000000000000000000000000000000bEEF" });
+export async function quoteSwap(token: Address, side: Side, amountIn: bigint): Promise<bigint> {
+  if (!LAUNCHPAD) throw new ChainError("The launchpad is not live yet.");
+  const res = await ethCall({ to: UNIVERSAL_ROUTER, data: quoteCall(LAUNCHPAD, token, side, amountIn), from: "0x000000000000000000000000000000000000bEEF" });
   const out = res.ok ? null : readQuote(res.revert);
   if (!out) throw new ChainError("No quote is available for this size.");
   return out;

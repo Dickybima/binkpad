@@ -34,7 +34,7 @@ export type TokenPage = { token: TokenDetail; trades: Trade[]; tradesReady: bool
 export type Sort = "latest" | "mcap";
 export type TokenList = { total: number; tokens: Token[] };
 export type Quote = { side: "buy" | "sell"; amountIn: string; amountOut: string; feePct: number };
-export type Fees = { totalOkb: number; totalUsd: number | null; tokens: (Token & { claimOkb: number; claimTokens: number })[] };
+export type Fees = { totalOkb: number; totalUsd: number | null; tokens: (Token & { claimOkb: number })[] };
 
 export type Model = {
   id: string; name: string; provider: string; inputs: string[]; context: number; maxOutput: number | null; created: number;

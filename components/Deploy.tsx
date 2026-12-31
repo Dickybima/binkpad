@@ -1,10 +1,11 @@
 "use client";
 import { useState } from "react";
-import { encodeDeployData, type Address, type Hex } from "viem";
+import { toHex, type Address, type Hex } from "viem";
 import artifact from "@/contracts/BinkLaunchpad.json";
 import { CHAIN, LAUNCHPAD } from "@/lib/config";
 import { isAddress } from "@/lib/format";
-import { POOL_MANAGER } from "@/lib/uniswap";
+import { CREATE2_FACTORY, planDeployment } from "@/lib/deploy";
+import { rpc } from "@/lib/rpc";
 import { Gate, Note, Page, PageHead } from "./ui";
 import { useWallet } from "./Wallet";
 
@@ -19,11 +20,17 @@ export function Deploy() {
 
   async function go() {
     setBusy(true);
-    setNote("Confirm the deployment in your wallet");
+    setNote("Finding a valid address for the contract…");
+    // Let the message paint before the search, which blocks for a moment.
+    await new Promise((done) => setTimeout(done, 50));
     try {
-      const data = encodeDeployData({ abi: artifact.abi, bytecode: artifact.bytecode as Hex, args: [POOL_MANAGER, to as Address] });
-      const receipt = await send({ data });
-      setCreated(receipt.contractAddress ?? "");
+      const seed = BigInt(toHex(crypto.getRandomValues(new Uint8Array(32))));
+      const plan = planDeployment(artifact.bytecode as Hex, to as Address, seed);
+      setNote("Confirm the deployment in your wallet");
+      await send({ to: CREATE2_FACTORY, data: plan.data });
+      const { result } = await rpc("eth_getCode", [plan.address, "latest"]);
+      if (!result || result === "0x") throw new Error("The transaction went through but no contract was created. Check the explorer.");
+      setCreated(plan.address);
       setNote("");
     } catch (e) {
       setNote((e as Error).message);
@@ -41,7 +48,7 @@ export function Deploy() {
       ) : (
         <section className="panel max-w-xl p-6">
           <label className="block"><span className="eyebrow">Treasury</span><input className="field mt-1.5 font-mono" placeholder={address} value={treasury} disabled={busy} onChange={(e) => setTreasury(e.target.value.trim())} /></label>
-          <p className="mt-1.5 text-xs leading-relaxed text-muted">Receives 20% of all trading fees. Leave empty to use your own wallet. Only the treasury itself can hand this over later.</p>
+          <p className="mt-1.5 text-xs leading-relaxed text-muted">Receives 20% of all trading fees, in OKB. Leave empty to use your own wallet. Only the treasury itself can hand this over later.</p>
           <button onClick={go} disabled={busy || !isAddress(to)} className="btn btn-main mt-5 w-full">{busy ? "Working…" : "Deploy contract"}</button>
           <p role="status" className="mt-3 text-sm text-muted">{note}</p>
         </section>

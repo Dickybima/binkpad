@@ -91,7 +91,7 @@ export function LaunchForm(start: { name: string; symbol: string }) {
           <details open className="rounded-md border border-line p-4">
             <summary className="text-sm font-semibold">Fees</summary>
             <label className="mt-4 block"><span className="eyebrow">Fee recipient</span><input className="field mt-1.5 font-mono" placeholder={address || "0x…"} value={recipient} onChange={(e) => setRecipient(e.target.value.trim())} /></label>
-            <p className={hint}>Gets 80% of the fee on each trade. Bink keeps 20%. Leave empty to use your own wallet.</p>
+            <p className={hint}>Gets 80% of the fee on each trade, always in OKB. Bink keeps 20%. Leave empty to use your own wallet.</p>
             <fieldset className="mt-5"><legend className="eyebrow">Trading fee</legend><div className="mt-1.5 grid grid-cols-5 gap-1 rounded-md bg-panel2 p-1">{FEES.map((f) => <button type="button" key={f} aria-pressed={fee === f} onClick={() => setFee(f)} className={`rounded-[3px] py-1.5 text-sm font-semibold ${fee === f ? "bg-bg" : "text-muted hover:text-fg"}`}>{f}%</button>)}</div></fieldset>
             <p className={hint}>Taken from every buy and sell. It is set at launch and never changes.</p>
           </details>

@@ -35,10 +35,10 @@ async function ensureChain(p: Provider) {
 async function waitFor(hash: `0x${string}`): Promise<Receipt> {
   for (let i = 0; i < 90; i++) {
     const { result } = await rpc("eth_getTransactionReceipt", [hash]).catch(() => ({ result: null }));
-    const r = result as { status: string; logs: Receipt["logs"]; contractAddress: string | null } | null;
+    const r = result as { status: string; logs: Receipt["logs"] } | null;
     if (r) {
       if (r.status !== "0x1") throw new Error("The transaction failed on chain. Only the network fee was spent.");
-      return { hash, logs: r.logs, contractAddress: r.contractAddress };
+      return { hash, logs: r.logs };
     }
     await new Promise((done) => setTimeout(done, 1000));
   }

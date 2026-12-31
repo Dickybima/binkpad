@@ -118,7 +118,7 @@ async function findLaunch(id: string): Promise<View> {
 
 export async function getToken(id: string): Promise<TokenPage> {
   const v = await findLaunch(id);
-  const pool = poolId(v.token, v.fee);
+  const pool = poolId(LAUNCHPAD as Address, v.token);
   const [usd, meta, info, history] = await Promise.all([okbUsd(), metadata(v.token), json(`${GECKO}/pools/${pool}`, 60), json(`${GECKO}/pools/${pool}/trades`, 30)]);
   const stats = info?.data?.attributes;
   const trades: Trade[] = (history?.data ?? []).map((row: Raw) => {
@@ -143,7 +143,7 @@ export async function getToken(id: string): Promise<TokenPage> {
 export async function getQuote(token: string, side: "buy" | "sell", amount: string): Promise<Quote> {
   const v = await findLaunch(token);
   const amountIn = parseEther(amount);
-  const out = await chain(quoteSwap(v.token, v.fee, side, amountIn));
+  const out = await chain(quoteSwap(v.token, side, amountIn));
   return { side, amountIn: formatEther(amountIn), amountOut: formatEther(out), feePct: v.fee / 10_000 };
 }
 
@@ -159,8 +159,8 @@ export async function getFees(wallet: string): Promise<Fees> {
   const mine = tokens.filter((t) => t.feeRecipient.toLowerCase() === wallet.toLowerCase());
   const rows = await Promise.all(
     mine.map(async (t) => {
-      const [okb, own] = await memo(`claim:${t.address}`, 5, () => chain(readContract(LAUNCHPAD as Address, launchpadAbi, "claimable", [t.address])));
-      return { ...t, claimOkb: Number(formatEther(okb)), claimTokens: Number(formatEther(own)) };
+      const okb = await memo(`claim:${t.address}`, 5, () => chain(readContract(LAUNCHPAD as Address, launchpadAbi, "claimable", [t.address])));
+      return { ...t, claimOkb: Number(formatEther(okb)) };
     }),
   );
   const totalOkb = rows.reduce((n, r) => n + r.claimOkb, 0);

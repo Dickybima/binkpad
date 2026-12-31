@@ -12,18 +12,25 @@ import {ModifyLiquidityParams, SwapParams} from "@uniswap/v4-core/src/types/Pool
 import {TickMath} from "@uniswap/v4-core/src/libraries/TickMath.sol";
 import {FullMath} from "@uniswap/v4-core/src/libraries/FullMath.sol";
 import {FixedPoint96} from "@uniswap/v4-core/src/libraries/FixedPoint96.sol";
-import {FixedPoint128} from "@uniswap/v4-core/src/libraries/FixedPoint128.sol";
+import {Hooks} from "@uniswap/v4-core/src/libraries/Hooks.sol";
+import {SafeCast} from "@uniswap/v4-core/src/libraries/SafeCast.sol";
+import {BeforeSwapDelta, BeforeSwapDeltaLibrary, toBeforeSwapDelta} from "@uniswap/v4-core/src/types/BeforeSwapDelta.sol";
 import {StateLibrary} from "@uniswap/v4-core/src/libraries/StateLibrary.sol";
 import {BinkToken} from "./BinkToken.sol";
 
 /// @title Bink launchpad
 /// @notice Each launch creates a token and puts its whole supply into a new Uniswap v4 pool paired
 /// with the native coin. This contract owns the liquidity position and has no code path that removes
-/// liquidity, so it stays locked forever. Only trading fees can leave, split between the token's fee
-/// recipient and the treasury. There is no admin control over launched tokens or their pools.
+/// liquidity, so it stays locked forever. There is no admin control over launched tokens or their pools.
+///
+/// The contract is also the hook of every pool it opens. It charges the trading fee in the native
+/// coin on buys and sells alike, so nobody is ever paid in the launched token. Fees are held as
+/// native claims inside the pool manager until they are paid out.
 contract BinkLaunchpad is IUnlockCallback {
     using PoolIdLibrary for PoolKey;
     using StateLibrary for IPoolManager;
+    using SafeCast for uint256;
+    using SafeCast for int256;
 
     struct Launch {
         address token;
@@ -57,7 +64,9 @@ contract BinkLaunchpad is IUnlockCallback {
     uint128 public immutable launchLiquidity;
 
     address public treasury;
-    mapping(address currency => uint256) public treasuryBalance;
+    uint256 public treasuryBalance;
+    /// @notice What `collect` would pay a token's fee recipient right now.
+    mapping(address token => uint256) public claimable;
 
     Launch[] private _launches;
     /// @dev One based, so zero means "not launched here".
@@ -66,7 +75,7 @@ contract BinkLaunchpad is IUnlockCallback {
     uint256 private _lock = 1;
 
     event Launched(address indexed token, address indexed creator, address feeRecipient, uint24 fee, bytes32 poolId);
-    event FeesCollected(address indexed token, address indexed recipient, uint256 nativeAmount, uint256 tokenAmount);
+    event FeesCollected(address indexed token, address indexed recipient, uint256 amount);
     event FeeRecipientChanged(address indexed token, address indexed recipient);
     event TreasuryChanged(address indexed treasury);
 
@@ -79,6 +88,7 @@ contract BinkLaunchpad is IUnlockCallback {
     error ZeroAddress();
     error UnknownToken();
     error TransferFailed();
+    error PartialFill();
     error Reentered();
 
     modifier nonReentrant() {
@@ -90,6 +100,25 @@ contract BinkLaunchpad is IUnlockCallback {
 
     constructor(IPoolManager poolManager_, address treasury_) {
         if (address(poolManager_) == address(0) || treasury_ == address(0)) revert ZeroAddress();
+        Hooks.validateHookPermissions(
+            IHooks(address(this)),
+            Hooks.Permissions({
+                beforeInitialize: true,
+                afterInitialize: false,
+                beforeAddLiquidity: false,
+                afterAddLiquidity: false,
+                beforeRemoveLiquidity: false,
+                afterRemoveLiquidity: false,
+                beforeSwap: true,
+                afterSwap: true,
+                beforeDonate: false,
+                afterDonate: false,
+                beforeSwapReturnDelta: true,
+                afterSwapReturnDelta: true,
+                afterAddLiquidityReturnDelta: false,
+                afterRemoveLiquidityReturnDelta: false
+            })
+        );
         poolManager = poolManager_;
         treasury = treasury_;
         // The start price sits on the upper edge of the range, so the position holds only the token.
@@ -103,8 +132,9 @@ contract BinkLaunchpad is IUnlockCallback {
         emit TreasuryChanged(treasury_);
     }
 
-    receive() external payable {
+    modifier onlyPoolManager() {
         if (msg.sender != address(poolManager)) revert NotPoolManager();
+        _;
     }
 
     // ------------------------------------------------------------------ launch
@@ -139,34 +169,27 @@ contract BinkLaunchpad is IUnlockCallback {
         );
         _index[token] = _launches.length;
 
-        PoolKey memory key = _key(token, fee);
+        PoolKey memory key = _key(token);
         poolManager.initialize(key, TickMath.getSqrtPriceAtTick(START_TICK));
         emit Launched(token, msg.sender, feeRecipient, fee, PoolId.unwrap(key.toId()));
 
-        uint256 spent = abi.decode(poolManager.unlock(abi.encode(true, key, msg.sender, msg.value)), (uint256));
-        if (msg.value > spent) _send(address(0), msg.sender, msg.value - spent);
+        uint256 spent = abi.decode(poolManager.unlock(abi.encode(true, token, msg.sender, msg.value)), (uint256));
+        if (msg.value > spent) {
+            (bool ok,) = msg.sender.call{value: msg.value - spent}("");
+            if (!ok) revert TransferFailed();
+        }
     }
 
     // -------------------------------------------------------------------- fees
 
-    /// @notice Pays out a token's trading fees. Anyone may call it; the money only goes to the
-    /// fee recipient and the treasury balance.
-    function collect(address token) external nonReentrant returns (uint256 nativeAmount, uint256 tokenAmount) {
-        Launch storage item = _get(token);
-        (uint256 fee0, uint256 fee1) =
-            abi.decode(poolManager.unlock(abi.encode(false, _key(token, item.fee), address(0), 0)), (uint256, uint256));
-
-        uint256 cut0 = (fee0 * TREASURY_SHARE_BPS) / 10_000;
-        uint256 cut1 = (fee1 * TREASURY_SHARE_BPS) / 10_000;
-        treasuryBalance[address(0)] += cut0;
-        treasuryBalance[token] += cut1;
-        nativeAmount = fee0 - cut0;
-        tokenAmount = fee1 - cut1;
-
-        address recipient = item.feeRecipient;
-        emit FeesCollected(token, recipient, nativeAmount, tokenAmount);
-        _send(token, recipient, tokenAmount);
-        _send(address(0), recipient, nativeAmount);
+    /// @notice Pays out a token's trading fees in the native coin. Anyone may call it; the money only
+    /// goes to the fee recipient.
+    function collect(address token) external nonReentrant returns (uint256 amount) {
+        address recipient = _get(token).feeRecipient;
+        amount = claimable[token];
+        claimable[token] = 0;
+        emit FeesCollected(token, recipient, amount);
+        _payOut(recipient, amount);
     }
 
     /// @notice Only the current recipient can hand the fee stream to someone else.
@@ -185,54 +208,100 @@ contract BinkLaunchpad is IUnlockCallback {
         emit TreasuryChanged(treasury_);
     }
 
-    /// @param currency The zero address for the native coin, or a launched token.
-    function withdrawTreasury(address currency) external nonReentrant {
-        uint256 amount = treasuryBalance[currency];
-        treasuryBalance[currency] = 0;
-        _send(currency, treasury, amount);
+    /// @notice Pays the treasury its share. Anyone may call it.
+    function withdrawTreasury() external nonReentrant {
+        uint256 amount = treasuryBalance;
+        treasuryBalance = 0;
+        _payOut(treasury, amount);
+    }
+
+    // ------------------------------------------------------------------- hooks
+    // The pool manager skips these when this contract itself is the caller.
+
+    /// @dev Only this contract may open pools that use this hook.
+    function beforeInitialize(address, PoolKey calldata, uint160) external pure returns (bytes4) {
+        revert NotAllowed();
+    }
+
+    /// @dev Handles swaps whose fixed amount is in the native coin: buys by input, sells by output.
+    function beforeSwap(address, PoolKey calldata key, SwapParams calldata params, bytes calldata)
+        external
+        onlyPoolManager
+        returns (bytes4, BeforeSwapDelta, uint24)
+    {
+        if (!_nativeIsSpecified(params)) return (IHooks.beforeSwap.selector, BeforeSwapDeltaLibrary.ZERO_DELTA, 0);
+        address token = Currency.unwrap(key.currency1);
+        uint256 fee = _specifiedFee(params.amountSpecified, _get(token).fee);
+        _charge(token, fee);
+        return (IHooks.beforeSwap.selector, toBeforeSwapDelta(fee.toInt128(), 0), 0);
+    }
+
+    /// @dev Handles swaps whose fixed amount is in the token: sells by input, buys by output.
+    function afterSwap(address, PoolKey calldata key, SwapParams calldata params, BalanceDelta delta, bytes calldata)
+        external
+        onlyPoolManager
+        returns (bytes4, int128)
+    {
+        address token = Currency.unwrap(key.currency1);
+        uint24 rate = _get(token).fee;
+        if (_nativeIsSpecified(params)) {
+            // The fee was charged on the full amount, so the pool must have traded the full amount.
+            int256 want = params.amountSpecified + int256(_specifiedFee(params.amountSpecified, rate));
+            if (delta.amount0() != want) revert PartialFill();
+            return (IHooks.afterSwap.selector, 0);
+        }
+        int256 native = delta.amount0();
+        uint256 fee = native > 0 ? _feeWithin(uint256(native), rate) : _feeOnTop(uint256(-native), rate);
+        _charge(token, fee);
+        return (IHooks.afterSwap.selector, fee.toInt128());
     }
 
     // ------------------------------------------------------------- pool manager
 
-    function unlockCallback(bytes calldata data) external returns (bytes memory) {
-        if (msg.sender != address(poolManager)) revert NotPoolManager();
-        (bool isLaunch, PoolKey memory key, address buyer, uint256 value) =
-            abi.decode(data, (bool, PoolKey, address, uint256));
+    function unlockCallback(bytes calldata data) external onlyPoolManager returns (bytes memory) {
+        (bool isLaunch, address token, address account, uint256 value) =
+            abi.decode(data, (bool, address, address, uint256));
 
-        // Fee collection is a zero sized change to the position. Nothing here ever passes a negative one.
+        if (!isLaunch) {
+            // Turn native claims held here back into coins for the account.
+            poolManager.burn(address(this), 0, value);
+            poolManager.take(Currency.wrap(address(0)), account, value);
+            return "";
+        }
+
+        // The only liquidity change in this contract, and it only ever adds.
+        PoolKey memory key = _key(token);
         (BalanceDelta delta,) = poolManager.modifyLiquidity(
             key,
             ModifyLiquidityParams({
                 tickLower: MIN_TICK,
                 tickUpper: START_TICK,
-                liquidityDelta: isLaunch ? int256(uint256(launchLiquidity)) : int256(0),
+                liquidityDelta: int256(uint256(launchLiquidity)),
                 salt: 0
             }),
             ""
         );
-
-        if (!isLaunch) {
-            uint256 fee0 = uint256(uint128(delta.amount0()));
-            uint256 fee1 = uint256(uint128(delta.amount1()));
-            if (fee0 > 0) poolManager.take(key.currency0, address(this), fee0);
-            if (fee1 > 0) poolManager.take(key.currency1, address(this), fee1);
-            return abi.encode(fee0, fee1);
-        }
-
         poolManager.sync(key.currency1);
-        BinkToken(Currency.unwrap(key.currency1)).transfer(address(poolManager), uint256(-int256(delta.amount1())));
+        BinkToken(token).transfer(address(poolManager), uint256(-int256(delta.amount1())));
         poolManager.settle();
 
         if (value == 0) return abi.encode(uint256(0));
+        // Hooks do not run for this contract's own swap, so the first buy is charged here.
+        uint256 fee = _feeWithin(value, _get(token).fee);
         BalanceDelta bought = poolManager.swap(
             key,
-            SwapParams({zeroForOne: true, amountSpecified: -int256(value), sqrtPriceLimitX96: TickMath.MIN_SQRT_PRICE + 1}),
+            SwapParams({
+                zeroForOne: true,
+                amountSpecified: -int256(value - fee),
+                sqrtPriceLimitX96: TickMath.MIN_SQRT_PRICE + 1
+            }),
             ""
         );
-        uint256 spent = uint256(-int256(bought.amount0()));
+        _charge(token, fee);
+        uint256 spent = uint256(-int256(bought.amount0())) + fee;
         poolManager.sync(key.currency0);
         poolManager.settle{value: spent}();
-        poolManager.take(key.currency1, buyer, uint256(uint128(bought.amount1())));
+        poolManager.take(key.currency1, account, uint256(uint128(bought.amount1())));
         return abi.encode(spent);
     }
 
@@ -271,22 +340,8 @@ contract BinkLaunchpad is IUnlockCallback {
     }
 
     function poolIdOf(address token) external view returns (bytes32) {
-        return PoolId.unwrap(_key(token, _get(token).fee).toId());
-    }
-
-    /// @notice What the fee recipient would receive from `collect` right now.
-    function claimable(address token) external view returns (uint256 nativeAmount, uint256 tokenAmount) {
-        PoolId id = _key(token, _get(token).fee).toId();
-        (uint256 now0, uint256 now1) = poolManager.getFeeGrowthInside(id, MIN_TICK, START_TICK);
-        (uint128 liquidity, uint256 last0, uint256 last1) =
-            poolManager.getPositionInfo(id, address(this), MIN_TICK, START_TICK, 0);
-        // Fee growth counters are allowed to wrap.
-        unchecked {
-            nativeAmount = FullMath.mulDiv(now0 - last0, liquidity, FixedPoint128.Q128);
-            tokenAmount = FullMath.mulDiv(now1 - last1, liquidity, FixedPoint128.Q128);
-        }
-        nativeAmount -= (nativeAmount * TREASURY_SHARE_BPS) / 10_000;
-        tokenAmount -= (tokenAmount * TREASURY_SHARE_BPS) / 10_000;
+        _get(token);
+        return PoolId.unwrap(_key(token).toId());
     }
 
     // ---------------------------------------------------------------- internal
@@ -298,7 +353,7 @@ contract BinkLaunchpad is IUnlockCallback {
     }
 
     function _view(Launch storage item) private view returns (LaunchView memory) {
-        (uint160 sqrtPriceX96,,,) = poolManager.getSlot0(_key(item.token, item.fee).toId());
+        (uint160 sqrtPriceX96,,,) = poolManager.getSlot0(_key(item.token).toId());
         return LaunchView({
             token: item.token,
             creator: item.creator,
@@ -311,13 +366,13 @@ contract BinkLaunchpad is IUnlockCallback {
         });
     }
 
-    function _key(address token, uint24 fee) private pure returns (PoolKey memory) {
+    function _key(address token) private view returns (PoolKey memory) {
         return PoolKey({
             currency0: Currency.wrap(address(0)),
             currency1: Currency.wrap(token),
-            fee: fee,
+            fee: 0,
             tickSpacing: TICK_SPACING,
-            hooks: IHooks(address(0))
+            hooks: IHooks(address(this))
         });
     }
 
@@ -330,13 +385,34 @@ contract BinkLaunchpad is IUnlockCallback {
         if (pointer == address(0)) revert BadMetadata();
     }
 
-    function _send(address currency, address to, uint256 amount) private {
-        if (amount == 0) return;
-        if (currency == address(0)) {
-            (bool ok,) = to.call{value: amount}("");
-            if (!ok) revert TransferFailed();
-        } else {
-            BinkToken(currency).transfer(to, amount);
-        }
+    /// @dev True when the swap's fixed amount is the native side.
+    function _nativeIsSpecified(SwapParams calldata params) private pure returns (bool) {
+        return (params.amountSpecified < 0) == params.zeroForOne;
+    }
+
+    /// @dev Fee taken out of an amount that already includes it.
+    function _feeWithin(uint256 amount, uint24 rate) private pure returns (uint256) {
+        return (amount * rate) / 1_000_000;
+    }
+
+    /// @dev Fee added to an amount, sized so it is `rate` of the new total.
+    function _feeOnTop(uint256 amount, uint24 rate) private pure returns (uint256) {
+        return (amount * rate) / (1_000_000 - rate);
+    }
+
+    function _specifiedFee(int256 amount, uint24 rate) private pure returns (uint256) {
+        return amount < 0 ? _feeWithin(uint256(-amount), rate) : _feeOnTop(uint256(amount), rate);
+    }
+
+    /// @dev Books a fee and takes it as native claims in the pool manager.
+    function _charge(address token, uint256 fee) private {
+        uint256 cut = (fee * TREASURY_SHARE_BPS) / 10_000;
+        treasuryBalance += cut;
+        claimable[token] += fee - cut;
+        poolManager.mint(address(this), 0, fee);
+    }
+
+    function _payOut(address to, uint256 amount) private {
+        if (amount > 0) poolManager.unlock(abi.encode(false, address(0), to, amount));
     }
 }
