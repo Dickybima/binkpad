@@ -21,7 +21,7 @@ const SECTIONS: { group: string; id: string; title: string; body: React.ReactNod
     ]} />
     <Note>Autopilot is coming soon.</Note></> },
   { group: "Getting started", id: "wallets", title: "Signing in", body: <>
-    <p>Sign in with a browser wallet such as MetaMask or Rabby. Signing in shares your address and nothing else. Each transaction is checked against the chain first, then shown in your wallet for approval. Signing out makes Bink forget the wallet.</p>
+    <p>Connect a wallet such as OKX Wallet, MetaMask or Rabby, or scan a code with the wallet on your phone. Connecting shares your address and nothing else. If you have no wallet, sign in with your email and Privy, the service that runs sign in, makes one for you. You can export its private key from the <Link href="/portfolio" className="link">wallet page</Link> at any time. Each transaction is checked against the chain first, then shown in your wallet for approval. Signing out makes Bink forget the wallet.</p>
     <Table head={["Setting", "Value"]} rows={[["Network", CHAIN.name], ["Chain ID", String(CHAIN.id)], ["Gas token", CHAIN.gas], ["RPC", <code key="r">{CHAIN.rpc}</code>]]} /></> },
   { group: "Using Bink", id: "agent", title: "The agent", body: <>
     <p>The agent recognises a fixed set of requests and answers them from market data. It never sends a transaction itself. It is not a language model, so it will say so when a question is outside its range.</p>

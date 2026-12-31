@@ -14,6 +14,9 @@ export const LAUNCHPAD = (process.env.NEXT_PUBLIC_LAUNCHPAD || "0xDb4e2E852BfA9D
 /** Bink's own test launches. They stay on chain and can be claimed and opened by address, but no list or count shows them. */
 export const HIDDEN_TOKENS = ["0xF4305fE1C51626f40945Eb4B92c4c5Ef110eBd04"].map((a) => a.toLowerCase());
 
+/** Public identifier of the Privy app that handles sign in. The app secret is not needed here and must never be added. */
+export const PRIVY_APP_ID = process.env.NEXT_PUBLIC_PRIVY_APP_ID || "cmybb8ork00lx0hl6xxioqsnv";
+
 export const X_URL = process.env.NEXT_PUBLIC_X_URL || "https://x.com/binkpad_fun";
 export const SUPPORT_URL = process.env.NEXT_PUBLIC_SUPPORT_URL || "";
 

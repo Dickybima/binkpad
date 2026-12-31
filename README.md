@@ -36,6 +36,10 @@ The currencies and their opening prices are in `lib/quotes.ts`, and the launchpa
 
 Rankings, search and creator fees cover the 300 newest launches. Beyond that the site needs an indexer.
 
+## Sign in
+
+Privy handles sign in: installed wallets, WalletConnect and email. `NEXT_PUBLIC_PRIVY_APP_ID` overrides the app. Add each domain the site runs on to the allowed domains in the Privy dashboard. The app secret is not used and must not be added here.
+
 ## Coming soon
 
 Autopilot.

@@ -14,6 +14,26 @@ import { useWallet } from "./Wallet";
 const STABLES = QUOTES.filter((q) => q.stable);
 type Holding = { token: Token; amount: number; value: number };
 
+/** Where to send funds, and for wallets made from an email, the way to take them elsewhere. */
+function WalletCard() {
+  const { address, exportKey } = useWallet();
+  const [note, setNote] = useState("");
+  const copy = () => navigator.clipboard.writeText(address).then(() => setNote("Address copied."), () => setNote("Could not copy. Select the address instead."));
+  return (
+    <section className="panel mb-6 p-5">
+      <p className="eyebrow">Your address on X Layer</p>
+      <div className="mt-2 flex flex-wrap items-center justify-between gap-3">
+        <code className="min-w-0 break-all text-sm">{address}</code>
+        <div className="flex gap-2">
+          <button onClick={copy} className="btn btn-line text-xs!">Copy address</button>
+          {exportKey && <button onClick={() => exportKey().catch(() => setNote("The export window did not open. Sign in again and retry."))} className="btn btn-line text-xs!">Export private key</button>}
+        </div>
+      </div>
+      <p role="status" className="mt-3 text-xs leading-relaxed text-muted">{note || (exportKey ? "Send OKB on X Layer here to start. Privy made this wallet when you signed in by email. Export its key to use it in another wallet, and never share that key with anyone." : "Send OKB on X Layer here to pay for gas and trades.")}</p>
+    </section>
+  );
+}
+
 export function Portfolio() {
   const { address } = useWallet();
   const [state, setState] = useState<{ for: string; okb: number; okbUsd: number | null; stable: number; held: Holding[]; unread: number } | { for: string; error: string } | null>(null);
@@ -44,6 +64,7 @@ export function Portfolio() {
   return (
     <Page>
       <PageHead eyebrow="Wallet" title="Your wallet" />
+      {address && <WalletCard />}
       {!address ? <Gate title="Sign in to see your wallet" text="Your OKB and token balances show up here once you connect." /> : !s ? <div className="panel h-40 animate-pulse" /> : "error" in s ? <Problem>{s.error}</Problem> : (
         <>
           <Stats items={[["OKB + WOKB", amount(s.okb)], ["OKB value", usd(s.okbUsd && s.okb * s.okbUsd)], ["Stablecoins", usd(s.stable)], ["Token value", usd(s.held.some((h) => h.token.priceUsd === null) ? null : s.held.reduce((n, h) => n + h.value, 0))]]} />

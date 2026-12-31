@@ -1,23 +1,38 @@
 "use client";
-import { X } from "lucide-react";
+import { Mail, Wallet, X } from "lucide-react";
+import dynamic from "next/dynamic";
 import { numberToHex } from "viem";
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
 import type { Receipt, Send } from "@/lib/actions";
 import { CHAIN } from "@/lib/config";
 import { ethCall, rpc } from "@/lib/rpc";
+import type { Known, Session } from "./PrivyBridge";
 
-type Provider = {
-  request(args: { method: string; params?: unknown[] }): Promise<unknown>;
-  on?(event: string, fn: (accounts: string[]) => void): void;
-  removeListener?(event: string, fn: (accounts: string[]) => void): void;
+type Provider = { request(args: { method: string; params?: unknown[] }): Promise<unknown> };
+type Ctx = {
+  address: string;
+  /** Set when Privy made the wallet for someone who signed in by email. Opens Privy's key export. */
+  exportKey: (() => Promise<void>) | null;
+  signIn: () => void;
+  signOut: () => void;
+  send: Send;
 };
-type Found = { id: string; name: string; icon: string; provider: Provider };
-type Ctx = { address: string; signIn: () => void; signOut: () => void; send: Send };
 
-const WalletContext = createContext<Ctx>({ address: "", signIn: () => {}, signOut: () => {}, send: () => Promise.reject(new Error("Sign in first.")) });
+const WalletContext = createContext<Ctx>({ address: "", exportKey: null, signIn: () => {}, signOut: () => {}, send: () => Promise.reject(new Error("Sign in first.")) });
 export const useWallet = () => useContext(WalletContext);
 
-const REMEMBER = "bink.wallet";
+const PrivyBridge = dynamic(() => import("./PrivyBridge"), { ssr: false });
+
+/** Which wallet to show as signed in: Privy keeps every connected one, and cannot make all of them forget us. */
+const REMEMBER = "bink.signin";
+function remembered(): Known | null {
+  try {
+    const saved = JSON.parse(localStorage.getItem(REMEMBER) ?? "null");
+    return typeof saved?.address === "string" ? saved : null;
+  } catch {
+    return null;
+  }
+}
 const code = (e: unknown) => (e as { code?: number; data?: { originalError?: { code?: number } } })?.data?.originalError?.code ?? (e as { code?: number })?.code;
 
 async function ensureChain(p: Provider) {
@@ -46,131 +61,90 @@ async function waitFor(hash: `0x${string}`): Promise<Receipt> {
 }
 
 export function WalletProvider({ children }: { children: React.ReactNode }) {
-  const [found, setFound] = useState<Found[]>([]);
-  const [active, setActive] = useState<Found | null>(null);
-  const [address, setAddress] = useState("");
-  const [error, setError] = useState("");
-  const [busy, setBusy] = useState("");
+  const [session, setSession] = useState<Session | null>(null);
+  const [chosen, setKnown] = useState<Known | null>(null);
+  const [load, setLoad] = useState(false);
+  const [slow, setSlow] = useState(false);
   const dialog = useRef<HTMLDialogElement>(null);
 
-  // EIP-6963: each installed wallet announces itself, so several can coexist.
+  // Privy is a large download. Returning visitors need it at once, everyone else after the page has settled.
   useEffect(() => {
-    const add = (w: Found) => setFound((list) => (list.some((x) => x.id === w.id) ? list : [...list, w]));
-    const onAnnounce = (e: Event) => {
-      const { info, provider } = (e as CustomEvent).detail ?? {};
-      if (info?.rdns && provider) add({ id: info.rdns, name: info.name, icon: info.icon, provider });
-    };
-    window.addEventListener("eip6963:announceProvider", onAnnounce);
-    window.dispatchEvent(new Event("eip6963:requestProvider"));
-    const legacy = setTimeout(() => {
-      const injected = (window as unknown as { ethereum?: Provider }).ethereum;
-      if (injected) setFound((list) => (list.length ? list : [{ id: "injected", name: "Browser wallet", icon: "", provider: injected }]));
-    }, 400);
-    return () => {
-      clearTimeout(legacy);
-      window.removeEventListener("eip6963:announceProvider", onAnnounce);
-    };
+    const saved = remembered();
+    const timer = setTimeout(() => { setKnown(saved); setLoad(true); }, saved ? 0 : 1500);
+    return () => clearTimeout(timer);
   }, []);
 
-  // Restore an earlier session silently. eth_accounts never opens a prompt.
+  const ready = Boolean(session?.ready);
   useEffect(() => {
-    if (active) return;
-    const saved = found.find((w) => w.id === localStorage.getItem(REMEMBER));
-    if (!saved) return;
-    saved.provider.request({ method: "eth_accounts" }).then(
-      (a) => {
-        const first = (a as string[])[0];
-        if (first) {
-          setActive(saved);
-          setAddress(first);
-        }
-      },
-      () => {},
-    );
-  }, [found, active]);
+    if (!load || ready) return;
+    const timer = setTimeout(() => setSlow(true), 15_000);
+    return () => clearTimeout(timer);
+  }, [load, ready]);
 
+  const choose = useCallback((next: Known | null) => {
+    setKnown(next);
+    if (next) localStorage.setItem(REMEMBER, JSON.stringify(next));
+    else localStorage.removeItem(REMEMBER);
+  }, []);
+
+  // An exact match first, then the same wallet app after its owner switched accounts.
+  const wallet = (chosen && session?.wallets.find((w) => w.address === chosen.address)) || (chosen && session?.wallets.find((w) => w.client === chosen.client)) || null;
+  // Until Privy has loaded, trust the wallet this browser used last, so a reload does not look like a sign out.
+  const address = wallet?.address ?? (!ready && chosen ? chosen.address : "");
+  const live = useRef(session);
+  useEffect(() => { live.current = session; }, [session]);
+
+  const signIn = useCallback(() => { setLoad(true); dialog.current?.showModal(); }, []);
+  // Privy's own window opens on top, so ours closes first.
+  const via = (how: "connect" | "email") => { dialog.current?.close(); session?.[how](); };
+
+  const onConnect = useCallback((w: Known) => choose(w), [choose]);
+  const onError = useCallback((reason: string) => { if (!/exited/i.test(reason)) console.warn("Sign in did not finish:", reason); }, []);
   const signOut = useCallback(() => {
-    localStorage.removeItem(REMEMBER);
-    setActive(null);
-    setAddress("");
-  }, []);
-
-  useEffect(() => {
-    if (!active?.provider.on) return;
-    const onAccounts = (a: string[]) => (a[0] ? setAddress(a[0]) : signOut());
-    active.provider.on("accountsChanged", onAccounts);
-    return () => active.provider.removeListener?.("accountsChanged", onAccounts);
-  }, [active, signOut]);
-
-  const signIn = useCallback(() => {
-    setError("");
-    dialog.current?.showModal();
-  }, []);
+    choose(null);
+    session?.wallet(address)?.disconnect();
+    session?.logout().catch(() => {});
+  }, [choose, session, address]);
+  const embedded = wallet?.client === "privy" || wallet?.client === "privy-v2";
+  const exportKey = embedded && session ? () => session.exportKey(address) : null;
 
   const send: Send = useCallback(async (tx) => {
-    if (!active || !address) throw new Error("Sign in first.");
+    if (!address) throw new Error("Sign in first.");
+    for (let i = 0; i < 75 && !live.current?.ready; i++) await new Promise((done) => setTimeout(done, 200));
+    if (!live.current?.ready) throw new Error("Sign in did not load. Turn off any ad blocker for this site, then reload the page.");
+    const wallet = live.current.wallet(address);
+    if (!wallet) throw new Error("Sign in first.");
     try {
-      await ensureChain(active.provider);
+      const provider = (await wallet.getEthereumProvider()) as Provider;
+      await ensureChain(provider);
       // Dry run first, so a transaction that would fail never reaches the wallet prompt.
       const dry = await ethCall({ ...tx, from: address });
       if (!dry.ok) throw new Error(/funds/i.test(dry.message) ? `Not enough ${CHAIN.gas} in this wallet.` : "This would fail on chain, so nothing was sent. The price may have moved; try again.");
-      const hash = await active.provider.request({ method: "eth_sendTransaction", params: [{ from: address, to: tx.to, data: tx.data, value: numberToHex(tx.value ?? 0n) }] });
+      const hash = await provider.request({ method: "eth_sendTransaction", params: [{ from: address, to: tx.to, data: tx.data, value: numberToHex(tx.value ?? 0n) }] });
       return await waitFor(hash as `0x${string}`);
     } catch (e) {
-      if (code(e) === 4001) throw new Error("You declined the request. Nothing was sent.");
+      if (code(e) === 4001 || /user (rejected|exited|denied)/i.test((e as Error)?.message ?? "")) throw new Error("You declined the request. Nothing was sent.");
       throw e instanceof Error ? e : new Error((e as { message?: string })?.message || "The wallet refused the request.");
     }
-  }, [active, address]);
-
-  async function connect(w: Found) {
-    setBusy(w.id);
-    setError("");
-    try {
-      const [first] = (await w.provider.request({ method: "eth_requestAccounts" })) as string[];
-      if (!first) throw new Error();
-      localStorage.setItem(REMEMBER, w.id);
-      setActive(w);
-      setAddress(first);
-      dialog.current?.close();
-    } catch {
-      setError(`${w.name} did not share an account. Open the wallet and try again.`);
-    } finally {
-      setBusy("");
-    }
-  }
+  }, [address]);
 
   return (
-    <WalletContext value={{ address, signIn, signOut, send }}>
+    <WalletContext value={{ address, exportKey, signIn, signOut, send }}>
       {children}
-      <dialog
-        ref={dialog}
-        aria-labelledby="signin-title"
-        onClick={(e) => e.target === e.currentTarget && e.currentTarget.close()}
-        className="panel raised m-auto w-[min(92vw,24rem)] p-0 text-fg backdrop:bg-black/70"
-      >
+      <dialog ref={dialog} aria-labelledby="signin-title" onClick={(e) => e.target === e.currentTarget && e.currentTarget.close()} className="panel raised m-auto w-[min(92vw,24rem)] p-0 text-fg backdrop:bg-black/70">
         <div className="p-6">
           <div className="flex items-center justify-between">
             <h2 id="signin-title" className="text-xl">Sign in to Bink</h2>
             <button onClick={() => dialog.current?.close()} aria-label="Close" className="text-muted hover:text-fg"><X size={18} /></button>
           </div>
-          <p className="mt-2 text-sm text-muted">Signing in shares your address only. Every transaction needs your approval in the wallet, and Bink never asks for a seed phrase.</p>
-          <div className="mt-5 grid gap-2">
-            {found.map((w) => (
-              <button key={w.id} onClick={() => connect(w)} disabled={Boolean(busy)} className="btn btn-line justify-start! py-3!">
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                {w.icon.startsWith("data:image/") && <img src={w.icon} alt="" width={22} height={22} />}
-                {busy === w.id ? "Check your wallet…" : w.name}
-              </button>
-            ))}
-            {!found.length && (
-              <p className="rounded-md border border-line bg-panel2 p-4 text-sm text-muted">
-                No wallet found in this browser. Install one such as MetaMask or Rabby, then reload. On a phone, open Bink inside your wallet app&apos;s browser.
-              </p>
-            )}
+          <div className="mt-5 grid gap-3">
+            <button disabled={!ready} onClick={() => via("connect")} className="btn btn-main py-3!"><Wallet size={17} />Connect a wallet</button>
+            <button disabled={!ready} onClick={() => via("email")} className="btn btn-line py-3!"><Mail size={17} />Continue with email</button>
           </div>
-          {error && <p role="alert" className="mt-4 text-sm text-down">{error}</p>}
+          <p className="mt-4 text-xs leading-relaxed text-muted">{ready ? "No wallet yet? Email makes one for you. You approve every transaction, and Bink never asks for a seed phrase." : slow ? "Sign in did not load. Turn off any ad blocker for this site, then reload the page." : "Loading sign in…"}</p>
         </div>
       </dialog>
+      {load && <PrivyBridge onChange={setSession} onConnect={onConnect} onError={onError} />}
     </WalletContext>
   );
 }
