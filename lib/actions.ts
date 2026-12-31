@@ -88,3 +88,9 @@ export function collectFees(token: Address, send: Send): Promise<Receipt> {
   if (!LAUNCHPAD) throw new ChainError("The launchpad is not live yet.");
   return send({ to: LAUNCHPAD, data: encodeFunctionData({ abi: launchpadAbi, functionName: "collect", args: [token] }) });
 }
+
+/** Sends Bink's share in one currency to the treasury wallet, whoever calls it. */
+export function withdrawTreasury(quote: QuoteToken, send: Send): Promise<Receipt> {
+  if (!LAUNCHPAD) throw new ChainError("The launchpad is not live yet.");
+  return send({ to: LAUNCHPAD, data: encodeFunctionData({ abi: launchpadAbi, functionName: "withdrawTreasury", args: [quote.address] }) });
+}

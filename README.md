@@ -7,12 +7,13 @@ npm install
 npm run dev
 ```
 
-## Going live
+## Live contract
 
-1. Get the launchpad contract independently audited. It has automated tests but no audit.
-2. Run the site and open `/deploy`. Sign in, choose the treasury wallet and confirm. This needs a little OKB for gas.
-3. Set `NEXT_PUBLIC_LAUNCHPAD` to the address it shows and rebuild. Until then the site shows no tokens and launching is off.
-4. Set `NEXT_PUBLIC_RPC_URL` to your own X Layer RPC. The public one limits request rates.
+The launchpad runs at `0xDb4e2E852BfA9De759bdE92e2938A180FD3860CC` on X Layer. It has automated tests but no independent audit.
+
+- `/treasury` withdraws Bink's share of the fees to the treasury wallet.
+- `/deploy` creates another launchpad from your wallet. Set `NEXT_PUBLIC_LAUNCHPAD` to its address and rebuild to use it.
+- Set `NEXT_PUBLIC_RPC_URL` to your own X Layer RPC. The public one limits request rates.
 
 All settings are in `.env.example`.
 

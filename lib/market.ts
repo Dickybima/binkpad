@@ -7,7 +7,7 @@ import { memo } from "./memo";
 import { decodeMetadata } from "./metadata";
 import { quoteAt, quoteOf, QUOTES, type QuoteSymbol } from "./quotes";
 import { ChainError, quoteSwap, readContract, RevertError } from "./rpc";
-import type { Fees, Quote, Sort, Token, TokenList, TokenPage, Trade } from "./types";
+import type { Fees, Quote, Sort, Token, TokenList, TokenPage, Trade, Treasury } from "./types";
 import { poolId, priceFromSqrt } from "./uniswap";
 
 /** Rankings and search look at this many of the newest launches. */
@@ -52,6 +52,10 @@ async function chain<T>(work: Promise<T>): Promise<T> {
 
 type Prices = Partial<Record<QuoteSymbol, number>>;
 
+/** Bridges short outages: both price sources rate limit now and then. */
+const lastPrice = new Map<QuoteSymbol, { usd: number; at: number }>();
+const PRICE_MAX_AGE = 10 * 60_000;
+
 /** Dollar prices of the pair currencies. Wrapped assets follow the coin they wrap. */
 export async function quotePrices(): Promise<Prices> {
   const out: Prices = {};
@@ -62,7 +66,9 @@ export async function quotePrices(): Promise<Prices> {
   const backup = missing ? (await json(`https://api.geckoterminal.com/api/v2/simple/networks/x-layer/token_price/${wrapped.map(([s]) => quoteOf(s).address).join(",")}`, 60))?.data?.attributes?.token_prices : null;
   for (const [symbol, id] of wrapped) {
     const usd = maybe(coins?.[id]?.usd) || maybe(backup?.[quoteOf(symbol).address]);
-    if (usd) out[symbol] = usd;
+    if (usd) lastPrice.set(symbol, { usd, at: Date.now() });
+    const last = lastPrice.get(symbol);
+    if (last && Date.now() - last.at < PRICE_MAX_AGE) out[symbol] = last.usd;
   }
   if (out.WOKB) out.OKB = out.WOKB;
   return out;
@@ -188,3 +194,22 @@ export async function getFees(wallet: string): Promise<Fees> {
   return { totalUsd: priced ? rows.reduce((n, r) => n + value(r), 0) : null, tokens: rows.sort((a, b) => value(b) - value(a)) };
 }
 
+
+/** Bink's share of trading fees still held by the launchpad, per pair currency. */
+export async function getTreasury(): Promise<Treasury> {
+  if (!LAUNCHPAD) throw new MarketError("The launchpad is not live yet.", 503);
+  const pad = LAUNCHPAD;
+  const [state, prices] = await Promise.all([
+    memo("treasury", 5, () => chain(Promise.all([
+      readContract(pad, launchpadAbi, "treasury", []),
+      Promise.all(QUOTES.map((q) => readContract(pad, launchpadAbi, "treasuryBalance", [q.address]))),
+    ]))),
+    quotePrices(),
+  ]);
+  const balances = QUOTES.map((q, i) => {
+    const amount = Number(formatUnits(state[1][i], q.decimals));
+    const price = prices[q.symbol];
+    return { quote: q.symbol, amount, usd: amount === 0 ? 0 : price === undefined ? null : amount * price };
+  });
+  return { address: state[0], totalUsd: balances.some((b) => b.usd === null) ? null : balances.reduce((n, b) => n + b.usd!, 0), balances };
+}

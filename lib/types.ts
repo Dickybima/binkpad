@@ -40,3 +40,5 @@ export type Fees = { totalUsd: number | null; tokens: (Token & { claim: number }
 
 
 export type AgentReply = { text: string; tokens?: Token[]; link?: { href: string; label: string } };
+
+export type Treasury = { address: Address; totalUsd: number | null; balances: { quote: QuoteSymbol; amount: number; usd: number | null }[] };
