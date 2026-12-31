@@ -5,7 +5,7 @@ import { isAddress } from "./format";
 import { launchpadAbi, SUPPLY } from "./launchpad";
 import { memo } from "./memo";
 import { decodeMetadata } from "./metadata";
-import { quoteAt, quoteOf, QUOTES, type QuoteSymbol } from "./quotes";
+import { ALL_QUOTES, NATIVE, quoteAt, quoteOf, QUOTES, type QuoteSymbol } from "./quotes";
 import { officialStatus } from "./official";
 import { ChainError, quoteSwap, readContract, RevertError, rpc } from "./rpc";
 import { readSwap, SWAP_TOPIC, type SwapLog } from "./swaps";
@@ -210,22 +210,30 @@ export async function getFees(wallet: string): Promise<Fees> {
 
 
 /** Bink's share of trading fees still held by the launchpad, per pair currency. */
+/** Whether new tokens can be paired with plain OKB. */
+export async function okbOpen(): Promise<boolean> {
+  if (!LAUNCHPAD) return false;
+  const pad = LAUNCHPAD;
+  return (await memo("okb-open", 5, () => chain(readContract(pad, launchpadAbi, "startTick", [NATIVE.address])))) !== 0;
+}
+
 export async function getTreasury(): Promise<Treasury> {
   if (!LAUNCHPAD) throw new MarketError("The launchpad is not live yet.", 503);
   const pad = LAUNCHPAD;
-  const [state, prices] = await Promise.all([
+  const [state, prices, open] = await Promise.all([
     memo("treasury", 5, () => chain(Promise.all([
       readContract(pad, launchpadAbi, "treasury", []),
-      Promise.all(QUOTES.map((q) => readContract(pad, launchpadAbi, "treasuryBalance", [q.address]))),
+      Promise.all(ALL_QUOTES.map((q) => readContract(pad, launchpadAbi, "treasuryBalance", [q.address]))),
     ]))),
     quotePrices(),
+    okbOpen(),
   ]);
-  const balances = QUOTES.map((q, i) => {
+  const balances = ALL_QUOTES.map((q, i) => {
     const amount = Number(formatUnits(state[1][i], q.decimals));
     const price = prices[q.symbol];
     return { quote: q.symbol, amount, usd: amount === 0 ? 0 : price === undefined ? null : amount * price };
   });
-  return { address: state[0], totalUsd: balances.some((b) => b.usd === null) ? null : balances.reduce((n, b) => n + b.usd!, 0), balances };
+  return { address: state[0], totalUsd: balances.some((b) => b.usd === null) ? null : balances.reduce((n, b) => n + b.usd!, 0), balances, okbOpen: open };
 }
 
 const FEED = 24;

@@ -2,7 +2,7 @@ import { encodeFunctionData, formatEther, maxUint128, parseUnits, toHex, parseAb
 import { LAUNCHPAD } from "./config";
 import { launchpadAbi } from "./launchpad";
 import { MULTICALL } from "./multicall";
-import { isNative, quoteOf, type QuoteToken } from "./quotes";
+import { isNative, NATIVE, quoteOf, type QuoteToken } from "./quotes";
 import { ChainError, ethCall, quoteSwap, readContract } from "./rpc";
 import { erc20Abi, PERMIT2, permit2Abi, swapCall, wokbAbi, UNIVERSAL_ROUTER, type Side } from "./uniswap";
 
@@ -101,6 +101,12 @@ export async function collectFees(token: Address, quote: QuoteToken, send: Send)
   const withdraw = encodeFunctionData({ abi: launchpadAbi, functionName: "withdrawTreasury", args: [quote.address] });
   const both = { to: MULTICALL, data: encodeFunctionData({ abi: multicallAbi, functionName: "aggregate3", args: [[collect, withdraw].map((callData) => ({ target, allowFailure: false, callData }))] }) };
   return send((await ethCall(both)).ok ? both : { to: target, data: collect });
+}
+
+/** Lets new tokens be paired with plain OKB. The contract only accepts this from the treasury wallet. */
+export function openOkbPair(send: Send): Promise<Receipt> {
+  if (!LAUNCHPAD) throw new ChainError("The launchpad is not live yet.");
+  return send({ to: LAUNCHPAD, data: encodeFunctionData({ abi: launchpadAbi, functionName: "setQuote", args: [NATIVE.address, NATIVE.startTick] }) });
 }
 
 /** Sends Bink's share in one currency to the treasury wallet, whoever calls it. */

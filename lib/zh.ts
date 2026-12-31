@@ -20,7 +20,7 @@ export const zh: Record<string, string> = {
   "It goes live": "立即上线", "The full one billion supply opens in its own pool on X Layer. That liquidity is locked for good, with no presale.": "10 亿枚代币全部进入 X Layer 上的专属流动性池。流动性永久锁定，没有预售。",
   "The market moves": "市场开始交易", "Each buy and sell carries a trading fee, and 80% of it goes to the wallet you picked, in the currency you paired with.": "每笔买卖都会收取交易手续费，其中 80% 归你指定的钱包，以配对币种支付。",
   "It keeps going": "持续交易", "There is no bonding curve and no migration. It trades on X Layer from the first second, in one pool that never changes.": "没有联合曲线，也不需要迁移。从第一秒起就在 X Layer 上交易，池子永远不变。",
-  "Launch cost": "发行费用", "Free, only gas": "免费，只需 Gas 费", "Trading fee": "交易手续费", "1% to 10%, you pick": "1% 到 10%，由你决定", "Liquidity": "流动性", "Locked for good": "永久锁定", "Paired with": "配对币种", "WOKB, dollars, BTC, ETH, SOL": "WOKB、美元稳定币、BTC、ETH、SOL",
+  "Launch cost": "发行费用", "Free, only gas": "免费，只需 Gas 费", "Trading fee": "交易手续费", "1% to 10%, you pick": "1% 到 10%，由你决定", "Liquidity": "流动性", "Locked for good": "永久锁定", "Paired with": "配对币种", "OKB, dollars, BTC, ETH, SOL": "OKB、美元稳定币、BTC、ETH、SOL",
   "Ready when you are.": "准备好就开始吧。", "Ask about a token, or put your own on X Layer.": "查一个代币，或者在 X Layer 上发行你自己的代币。", "Open chat": "打开聊天",
   "Tokens are speculative and can lose all their value. Nothing on Bink is financial advice.": "代币属于投机性资产，价值可能归零。Bink 上的任何内容都不构成投资建议。",
   "Live trades": "实时交易", "Live": "实时", " trades": "交易", "The next buy or sell of a Bink token shows up here.": "Bink 代币的下一笔买卖会显示在这里。", "Trades could not load right now.": "暂时无法加载交易。", "Loading trades…": "正在加载交易…",
@@ -105,6 +105,8 @@ export const zh: Record<string, string> = {
   "Owner": "所有者", "Treasury": "金库", "Bink's 20% of trading fees, paid out whenever a creator claims on this site. Withdraw what is left at any time.": "Bink 所得的 20% 交易手续费，创作者在本站领取时会一并支付。剩余部分可随时提取。",
   "Ready to withdraw": "可提取", "Treasury wallet": "金库钱包", "Not signed in": "未登录", "Is the treasury": "就是金库钱包", "Another wallet": "其他钱包", "Withdrawing…": "正在提取…", "Withdraw": "提取", "Confirm the withdrawal in your wallet": "请在钱包中确认提取", "{q} is in the treasury wallet.": "{q} 已到达金库钱包。",
   "Any wallet can press withdraw and pay the gas, but the money always goes to the treasury wallet above.": "任何钱包都可以点击提取并支付 Gas 费，但资金始终进入上方的金库钱包。",
+  "Open the OKB pair": "开通 OKB 配对", "Open OKB pair": "开通 OKB 配对", "Use the treasury wallet": "请使用金库钱包", "Confirm in your wallet to open the OKB pair": "请在钱包中确认开通 OKB 配对", "The OKB pair is open. New tokens can use it now.": "OKB 配对已开通，新代币现在可以使用。",
+  "New tokens will pair with plain OKB instead of WOKB, starting at about 30 OKB. Only the treasury wallet can do this, once, for a little gas.": "新代币将直接与 OKB 配对，不再使用 WOKB，开盘市值约 30 OKB。只有金库钱包可以操作，只需一次，消耗少量 Gas 费。",
   "Deploy the launchpad": "部署发射台",
 
   // Chat

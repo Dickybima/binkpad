@@ -9,7 +9,7 @@ export const generateMetadata = titled("Docs");
 
 const SECTIONS_EN: Section[] = [
   { group: "Getting started", id: "intro", title: "Introduction", body: <>
-    <p>Bink is a chat first token launchpad on {CHAIN.name}. Every token opens in its own pool, paired with WOKB, USDG, USDC, USDe, USDT, xETH, xBTC or xSOL.</p>
+    <p>Bink is a chat first token launchpad on {CHAIN.name}. Every token opens in its own pool, paired with OKB, USDG, USDC, USDe, USDT, xETH, xBTC or xSOL.</p>
     <Table head={["Page", "What it does today"]} rows={[
       [<Link key="1" href="/chat" className="link">Chat</Link>, "Lists tokens, looks one up, lets you buy and sell in the chat, and prepares launches."],
       [<Link key="2" href="/launches" className="link">Discover</Link>, "Browse and search tokens launched on Bink."],
@@ -26,7 +26,7 @@ const SECTIONS_EN: Section[] = [
     <Table head={["Request", "Example"]} rows={[["Lists", "“Show the newest tokens”"], ["Research", "“How is $BINK doing?”"], ["Trades", "“Buy $20 of $BINK”, “Sell my $BINK”"], ["Launch prep", "“Launch Binkpad, ticker BINK”"], ["Fees", "“How much can I claim in fees?”"]]} />
     <p>Tickers are not unique. Compare the contract address before you act on any answer.</p></> },
   { group: "Using Bink", id: "tokens", title: "Tokens and pools", body: <>
-    <p>The full supply of one billion tokens goes into a Uniswap v4 pool at launch, at an opening value of about 30 WOKB. Other pairs open at a fixed amount that was worth about the same, $2,700, when the launchpad was set up. There is no bonding curve and nothing to graduate from: the token trades on Uniswap from its first second, and neither the pool nor the address ever changes. GeckoTerminal usually lists a new pool within a few minutes.</p>
+    <p>The full supply of one billion tokens goes into a Uniswap v4 pool at launch, at an opening value of about 30 OKB. Other pairs open at a fixed amount that was worth about the same, $2,700, when the launchpad was set up. There is no bonding curve and nothing to graduate from: the token trades on Uniswap from its first second, and neither the pool nor the address ever changes. GeckoTerminal usually lists a new pool within a few minutes.</p>
     <p>Launching costs nothing but network gas, paid in {CHAIN.gas}. Bink earns only from trading. Every trade pays a fee between 1% and 10%, fixed at launch. The creator gets 80% and Bink 20%. Buys and sells both pay it in the currency the token is paired with, so nobody is ever paid in the token. Fees build up in the launchpad until someone claims, and one claim on this site pays both sides. Quotes already include it.</p>
     <p>The launchpad is the Uniswap v4 hook of every pool. It charges the fee on each swap and does nothing else: it cannot block a trade or change the rate.</p></> },
   { group: "Reference", id: "security", title: "Security", body: <ul>

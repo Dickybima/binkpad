@@ -18,9 +18,14 @@ export const QUOTES: QuoteToken[] = [
   { symbol: "xSOL", address: "0x505000008de8748dbd4422ff4687a4fc9beba15b", decimals: 9, startTick: 376_600, opens: "44 xSOL", stable: false },
 ];
 
-/** Supported by the contract but not offered: launches use WOKB, which the site wraps from OKB. */
+/** Plain OKB. The contract takes it once the treasury opens it on the treasury page; it then replaces WOKB in the launch form. */
 export const NATIVE: QuoteToken = { symbol: "OKB", address: zeroAddress, decimals: 18, startTick: 173_200, opens: "30 OKB", stable: false };
-const ALL = [...QUOTES, NATIVE];
+const ALL = [NATIVE, ...QUOTES];
+
+/** Every currency a token may be paired with, whether or not new launches can still pick it. */
+export const ALL_QUOTES = ALL;
+/** What the launch form offers. WOKB only stands in until the OKB pair is open. */
+export const launchQuotes = (okbOpen: boolean) => (okbOpen ? [NATIVE, ...QUOTES.filter((q) => q.symbol !== "WOKB")] : QUOTES);
 
 export const quoteOf = (symbol: QuoteSymbol) => ALL.find((q) => q.symbol === symbol)!;
 export const quoteAt = (address: string) => ALL.find((q) => q.address.toLowerCase() === address.toLowerCase());

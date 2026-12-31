@@ -1,6 +1,6 @@
 # Bink
 
-A chat first token launchpad on X Layer. Every token opens in its own Uniswap v4 pool, paired with WOKB, USDG, USDC, USDe, USDT, xETH, xBTC or xSOL. Next.js, TypeScript, Tailwind and Solidity.
+A chat first token launchpad on X Layer. Every token opens in its own Uniswap v4 pool, paired with OKB, USDG, USDC, USDe, USDT, xETH, xBTC or xSOL. Next.js, TypeScript, Tailwind and Solidity.
 
 ```bash
 npm install

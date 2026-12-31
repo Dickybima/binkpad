@@ -15,7 +15,7 @@ const STEPS = [
   ["The market moves", "Each buy and sell carries a trading fee, and 80% of it goes to the wallet you picked, in the currency you paired with."],
   ["It keeps going", "There is no bonding curve and no migration. It trades on X Layer from the first second, in one pool that never changes."],
 ];
-const FACTS = [["Launch cost", "Free, only gas"], ["Trading fee", "1% to 10%, you pick"], ["Liquidity", "Locked for good"], ["Paired with", "WOKB, dollars, BTC, ETH, SOL"]];
+const FACTS = [["Launch cost", "Free, only gas"], ["Trading fee", "1% to 10%, you pick"], ["Liquidity", "Locked for good"], ["Paired with", "OKB, dollars, BTC, ETH, SOL"]];
 
 export default async function Home() {
   const [stats, fresh] = await Promise.all([

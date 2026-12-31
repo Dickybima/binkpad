@@ -5,7 +5,7 @@ import { useState } from "react";
 import type { Address } from "viem";
 import { launchToken } from "@/lib/actions";
 import { LAUNCHPAD } from "@/lib/config";
-import { QUOTES, quoteOf, type QuoteToken } from "@/lib/quotes";
+import { launchQuotes, type QuoteToken } from "@/lib/quotes";
 import { FEES } from "@/lib/launchpad";
 import { shrinkLogo } from "@/lib/logoFile";
 import { encodeMetadata, type SOCIAL_KEYS } from "@/lib/metadata";
@@ -17,7 +17,7 @@ import { useT } from "./Lang";
 const SOCIALS: [(typeof SOCIAL_KEYS)[number], string][] = [["twitter", "X profile URL"], ["telegram", "Telegram URL"], ["website", "Website URL"]];
 const TYPES = ["image/png", "image/jpeg", "image/gif", "image/webp"];
 
-export function LaunchForm(start: { name: string; symbol: string }) {
+export function LaunchForm(start: { name: string; symbol: string; okbOpen: boolean }) {
   const tr = useT();
   const { address, signIn, send } = useWallet();
   const router = useRouter();
@@ -27,7 +27,8 @@ export function LaunchForm(start: { name: string; symbol: string }) {
   const [logoError, setLogoError] = useState("");
   const [recipient, setRecipient] = useState("");
   const [fee, setFee] = useState(1);
-  const [quote, setQuote] = useState<QuoteToken>(quoteOf("WOKB"));
+  const quotes = launchQuotes(start.okbOpen);
+  const [quote, setQuote] = useState<QuoteToken>(quotes[0]);
   const [description, setDescription] = useState("");
   const [socials, setSocials] = useState<Record<string, string>>({});
   const [firstBuy, setFirstBuy] = useState("");
@@ -94,7 +95,7 @@ export function LaunchForm(start: { name: string; symbol: string }) {
           <details open className="rounded-md border border-line p-4"><summary className="text-sm font-semibold">{tr("Socials (optional)")}</summary><div className="mt-4 grid gap-3 sm:grid-cols-3">{SOCIALS.map(([k, s]) => <input key={k} className="field" type="url" maxLength={200} aria-label={tr(s)} placeholder={tr(s)} value={socials[k] ?? ""} onChange={(e) => setSocials({ ...socials, [k]: e.target.value })} />)}</div></details>
           <fieldset>
             <legend className="eyebrow">{tr("Paired with")}</legend>
-            <div className="mt-1.5 grid grid-cols-4 gap-1 rounded-md bg-panel2 p-1">{QUOTES.map((q) => <button type="button" key={q.symbol} aria-pressed={quote === q} onClick={() => { setQuote(q); setFirstBuy(""); }} className={`rounded-[3px] py-1.5 text-sm font-semibold ${quote === q ? "bg-bg" : "text-muted hover:text-fg"}`}>{q.symbol}</button>)}</div>
+            <div className="mt-1.5 grid grid-cols-4 gap-1 rounded-md bg-panel2 p-1">{quotes.map((q) => <button type="button" key={q.symbol} aria-pressed={quote === q} onClick={() => { setQuote(q); setFirstBuy(""); }} className={`rounded-[3px] py-1.5 text-sm font-semibold ${quote === q ? "bg-bg" : "text-muted hover:text-fg"}`}>{q.symbol}</button>)}</div>
             <p className={hint}>{tr(`Buyers pay in ${quote.symbol}, and your fees arrive in ${quote.symbol}. The pair cannot change after launch.`)}</p>
           </fieldset>
           <details open className="rounded-md border border-line p-4">
